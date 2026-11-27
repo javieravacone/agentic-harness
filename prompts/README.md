@@ -19,6 +19,7 @@ Prompts that use the same skill are listed in the order you run them.
 | [`pstack-minimal-mr`](pstack-minimal-mr.prompt.md) | Map domain owners across two repos and review feature MRs for necessary production changes, reuse, and behavioral evidence | Standalone bootstrap for chat; selected pstack practices included, no plugin required | Draft | 2026-11-20 |
 | [`domain-owner-workflows`](domain-owner-workflows.prompt.md) | Verify and wire domain owners to feature, refactoring and performance workflows | Standalone chat bootstrap; existing domain agents, procedures and local OpenSpec evidence | Draft | 2026-11-21 |
 | [`shared-python-diagrams`](shared-python-diagrams.prompt.md) | Reuse a Python diagram renderer for create/update in two products; prepare one PR/MR per changed repo after manual acceptance | Standalone bootstrap; approved local product and shared repo checkouts | Draft | 2026-11-22 |
+| [`install-data-app-frontend`](install-data-app-frontend.prompt.md) | Copy the reviewed frontend design skill into one approved personal or project location, then verify discovery | Catalog bootstrap (paste into Copilot); not installed with the skill | Draft | 2026-11-27 |
 
 Status values: `Draft` (not yet used on real work), `In use`, `Retired` (keep the file, say why).
 

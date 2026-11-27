@@ -1,0 +1,8 @@
+# Sources and changes
+
+`data-app-frontend` is a text-only adaptation, not an upstream release. The following source revisions were used:
+
+- Anthropic, [`frontend-design/SKILL.md`](https://github.com/anthropics/skills/blob/41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f/skills/frontend-design/SKILL.md), [`LICENSE.txt`](https://github.com/anthropics/skills/blob/41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f/skills/frontend-design/LICENSE.txt): Apache License 2.0. Adapted hierarchy, typography, action labels, feedback and self-critique. Replaced the new-identity/token-plan workflow with repository precedent and a scoped proposal.
+- Paul Bakaus, Impeccable, [`operate.md`](https://github.com/pbakaus/impeccable/blob/b49177d32788f2dc585c42831d845dacf1ebed2c/skill/reference/operate.md) and [`animate.md`](https://github.com/pbakaus/impeccable/blob/b49177d32788f2dc585c42831d845dacf1ebed2c/skill/reference/animate.md), [license](https://github.com/pbakaus/impeccable/blob/b49177d32788f2dc585c42831d845dacf1ebed2c/LICENSE): Copyright 2025 Paul Bakaus; Apache License 2.0. Adapted operational layout and motion guidance; excluded the engine, scripts, assets, hooks, setup and capture workflows. Impeccable credits Anthropic's frontend-design as its starting point.
+
+The upload pilot and local installation guidance are catalog additions. No network calls, telemetry or executable files are included in this skill. Source links are for attribution, not runtime dependencies. The [license terms](LICENSE.txt) and this notice travel with the skill. Inclusion in this catalog is not approval for use in a client workspace.
