@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
+     role="img" aria-labelledby="title desc">
+  <title id="title">AI Cost Tracker — Ember Eye</title>
+  <desc id="desc">A flame sweeps over a golden slit pupil. Three meter notches cut into the lower lid.</desc>
+  <defs>
+    <linearGradient id="enamel" gradientUnits="userSpaceOnUse" x1="94" y1="206" x2="157" y2="48">
+      <stop stop-color="#aa322f"/>
+      <stop offset=".48" stop-color="#ed4c2e"/>
+      <stop offset=".78" stop-color="#ff833e"/>
+      <stop offset="1" stop-color="#ffbb59"/>
+    </linearGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="104" y1="164" x2="149" y2="104">
+      <stop stop-color="#ff943f"/>
+      <stop offset=".52" stop-color="#ffcb67"/>
+      <stop offset="1" stop-color="#ffeb9e"/>
+    </linearGradient>
+    <clipPath id="aperture">
+      <path d="M25 129c34 4 62-36 101-36 40 0 66 37 103 32-33 16-62 57-103 57-42 0-70-41-101-53Z"/>
+    </clipPath>
+  </defs>
+
+  <path fill="url(#enamel)" d="
+    M8 117c24 11 43 8 62-6-14 1-27-4-33-15 26 8 46-2 62-22
+    7-9 13-15 22-20-5 12-7 22-1 29 21-5 43-31 46-55
+    11 20 7 42-8 62 21-5 37-20 44-39 7 20 0 38-16 54
+    18 0 34-9 48-22-3 15-12 28-25 39 14 1 28-3 39-10
+    -13 23-35 46-58 64v-11l-6 5v11l-11 8v-12l-6 4v12
+    l-11 7v-13l-6 3v13c-8 3-16 5-25 5-44 0-69-36-96-62
+    -9-9-16-19-21-29Z"/>
+  <g clip-path="url(#aperture)">
+    <path fill="#261e29" d="M16 88h220v100H16z"/>
+    <circle cx="128" cy="138" r="45" fill="#da522f"/>
+    <circle cx="128" cy="138" r="37" fill="url(#gold)"/>
+    <path fill="#261e29" d="M130 99c0 17 10 27 9 40s-10 26-13 38c0-16-10-27-9-40s10-26 13-38Z"/>
+  </g>
+</svg>
