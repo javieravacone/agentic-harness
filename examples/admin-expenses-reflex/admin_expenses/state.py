@@ -1,11 +1,13 @@
 """Translate the report into display values. Components never add financial amounts."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
+from urllib.parse import urlencode
 
 import reflex as rx
 
-from .analysis import MEASURES, Board, Exploration, budget_board, destination, explore, variance_note
+from .analysis import MEASURES, Board, Exploration, budget_board, destination, explore, export_records, variance_note
+from .records import HEADERS, RecordQuery
 from .report import BUDGETS, GROUPS, Figures, Filters, build_report, closed_periods
 from .sample import load_sample
 
@@ -188,20 +190,71 @@ def explorer_selection(period, picks):
 
 
 class ExplorerState(rx.State):
-    choice: str = ""
-    ordering: str = "Latest first"
-    expanded: str = ""
-    picks: dict[str, str] | None = None
+    """The URL is the investigation: browser history and fresh tabs use the same projection."""
+
+    params: dict[str, str] = {}
+
+    @rx.event
+    def restore(self):
+        self.params = {}
+
+    @rx.var
+    def current(self) -> dict[str, str]:
+        return self.params or dict(self.router.url.query_parameters)
+
+    @rx.var
+    def permalink(self) -> str:
+        return "/expense?" + urlencode(self.params) if self.params else ""
 
     @rx.var
     def selection(self) -> Selection:
-        q = self.router.url.query_parameters
-        if self.picks is not None:
-            return explorer_selection(q.get("period", ""), self.picks)
-        initial = {"department": q.get("department", ""), "centre": q.get("centre", "")}
+        q = self.current
+        initial = {key: q.get(key, "") for key in ("department", "centre", "category", "account")}
         if q.get("item") and q.get("group") in GROUPS:
             initial[GROUPS[q["group"]]] = q["item"]
         return explorer_selection(q.get("period", ""), initial)
+
+    @rx.var
+    def query(self) -> RecordQuery:
+        q = self.current
+        page = q.get("page", "1")
+        return RecordQuery(
+            month=q.get("month", ""), currency=q.get("currency", ""), party=q.get("party", ""),
+            search=q.get("search", ""), minimum=q.get("minimum", ""), maximum=q.get("maximum", ""),
+            trend="cumulative" if q.get("trend") == "cumulative" else "monthly",
+            order=q["order"] if q.get("order", "").removeprefix("-") in HEADERS else "-period",
+            page=int(page) if page.isdecimal() and len(page) <= 7 else 1,
+        )
+
+    @rx.var
+    def expanded(self) -> str:
+        return self.current.get("record", "")
+
+    @rx.var
+    def unit(self) -> str:
+        return self.current.get("unit", "")
+
+    @rx.event
+    def toggle_unit(self, name: str):
+        self._navigate(unit="" if name == self.unit else name, record=self.expanded)
+
+    @rx.var
+    def metric(self) -> str:
+        return self.current.get("metric", "actual")
+
+    def _navigate(self, **changes):
+        q = self.current
+        options = {"period": q["period"], "basis": q["basis"], "group": q["group"], "metric": self.metric}
+        for key in ("department", "centre", "category", "account"):
+            options[key] = getattr(self.selection, key)
+        options.update(asdict(self.query))
+        if "record" not in changes:
+            options["page"] = 1
+        if "department" not in changes:
+            options["unit"] = self.unit
+        options.update(changes)
+        defaults = asdict(RecordQuery())
+        self.params = {k: str(v) for k, v in options.items() if v and defaults.get(k) != v}
 
     @rx.event
     def narrow(self, field: str, value: str):
@@ -209,45 +262,64 @@ class ExplorerState(rx.State):
                    "category": self.selection.categories, "account": self.selection.accounts}
         if field not in options or (value and value not in options[field]):
             return
-        picks = {key: getattr(self.selection, key) for key in options}
-        picks[field] = value
-        self.picks = picks
-        self.expanded = ""
+        updated = explorer_selection(self.current["period"],
+                                     {**{k: getattr(self.selection, k) for k in options}, field: value})
+        return self._navigate(**{k: getattr(updated, k) for k in options})
 
     @rx.event
     def clear_scope(self):
-        self.picks = {}
-        self.expanded = ""
+        return self._navigate(department="", centre="", category="", account="", **asdict(RecordQuery()))
 
     @rx.event
     def toggle_record(self, transaction: str):
         if self.detail and any(r.transaction == transaction for r in self.detail.records):
-            self.expanded = "" if transaction == self.expanded else transaction
-
-    @rx.var
-    def metric(self) -> str:
-        return self.choice or self.router.url.query_parameters.get("metric", "actual")
+            return self._navigate(record="" if transaction == self.expanded else transaction)
 
     @rx.event
     def select_cost(self, committed: bool):
-        self.choice = "committed" if committed else "actual"
-        self.expanded = ""
+        return self._navigate(metric="committed" if committed else "actual")
 
     @rx.event
-    def change_order(self, ordering: str):
-        if ordering in ("Latest first", "Highest amount"):
-            self.ordering = ordering
+    def change_order(self, order: str):
+        if order.removeprefix("-") in HEADERS:
+            return self._navigate(order=order)
+
+    @rx.event
+    def change_page(self, page: int):
+        if self.detail and 1 <= page <= self.detail.pages:
+            return self._navigate(page=page)
+
+    @rx.event
+    def filter_records(self, field: str, value: str | float):
+        if field in ("month", "currency", "party", "search", "minimum", "maximum", "trend"):
+            return self._navigate(**{field: str(value)[:120]})
+
+    @rx.event
+    def clear_records(self):
+        return self._navigate(month="", currency="", party="", search="", minimum="", maximum="")
+
+    def _scope(self):
+        q = self.current
+        s = self.selection
+        group = "Account" if s.account else "Category" if s.category else "Cost centre" if s.centre else q["group"]
+        return Filters(q["period"], s.department, s.centre, q["basis"], group), s.account or s.category or s.centre
+
+    @rx.event
+    def download(self):
+        if self.metric in ("actual", "committed") and self.detail and self.detail.count and self.detail.total != "—":
+            filters, item = self._scope()
+            data = export_records(SAMPLE, filters, item, self.metric, self.query)
+            return rx.download(data=data, filename=f"{self.metric}-{filters.period}.csv")
 
     @rx.var
     def detail(self) -> Exploration | None:
-        q = self.router.url.query_parameters
+        q = self.current
         if q.get("period") not in PERIODS or q.get("group") not in GROUPS or q.get("basis") not in BUDGETS:
             return None
-        filters = Filters(q["period"], q.get("department", ""), q.get("centre", ""), q["basis"], q["group"])
-        item = q.get("item", "")
-        if self.picks is not None and self.metric in ("actual", "committed"):
-            s = self.selection
-            group = "Account" if s.account else "Cost centre" if s.centre and not s.category else "Category"
-            filters = Filters(q["period"], s.department, s.centre, q["basis"], group)
-            item = s.account or s.category or s.centre
-        return explore(SAMPLE, filters, item, self.metric, self.ordering == "Highest amount")
+        if q.get("item") and getattr(self.selection, GROUPS[q["group"]]) != q["item"]:
+            return None
+        for key in ("department", "centre", "category", "account"):
+            if q.get(key) and q[key] != getattr(self.selection, key):
+                return None
+        filters, item = self._scope()
+        return explore(SAMPLE, filters, item, self.metric, query=self.query)

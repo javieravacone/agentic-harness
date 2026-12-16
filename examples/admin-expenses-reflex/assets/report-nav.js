@@ -1,6 +1,49 @@
 // Enhance the native section links. Scrolling and history remain browser-owned.
 (() => {
   const header = document.querySelector(".expense-app .topline");
+  const app = header?.closest(".expense-app");
+  // Record in-place investigations without routing away from the focused field.
+  // A Back/Forward navigation is hydrated by the page's normal on_load event.
+  if (app?.hasAttribute("data-permalink") && !app.dataset.historyBound) {
+    app.dataset.historyBound = "true";
+    let editing;
+    let routed = location.search;
+    app.addEventListener("focusout", () => { editing = null; });
+    window.addEventListener("popstate", () => {
+      editing = null;
+      // Returning to the original URL after one edit is a router no-op.
+      // Reuse the same Reflex restore event in that case, not on hash jumps.
+      if (location.search === routed && app.dataset.permalink &&
+          app.dataset.permalink !== location.pathname + location.search) {
+        app.querySelector("[data-restore-query]").click();
+      }
+      routed = location.search;
+    });
+    new MutationObserver(() => {
+      const url = app.dataset.permalink;
+      if (url && url !== location.pathname + location.search) {
+        const input = document.activeElement.closest(".record-controls input");
+        // One Back step per editing session instead of one per keystroke.
+        if (input && input === editing) history.replaceState(history.state, "", url + location.hash);
+        else history.pushState(history.state, "", url + location.hash);
+        editing = input;
+      }
+    }).observe(app, { attributes: true, attributeFilter: ["data-permalink"] });
+  }
+  if (app && !app.dataset.copyBound) {
+    app.dataset.copyBound = "true";
+    app.addEventListener("click", async event => {
+      const button = event.target.closest(".copy-reference");
+      if (!button) return;
+      const status = button.closest(".invoice-detail").querySelector(".copy-status");
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        status.textContent = `Copied ${button.dataset.copy}`;
+      } catch {
+        status.textContent = "Clipboard unavailable. Select and copy the reference manually.";
+      }
+    });
+  }
   const nav = header?.querySelector("nav");
   if (!nav || nav.dataset.bound) return;
   nav.dataset.bound = "true";

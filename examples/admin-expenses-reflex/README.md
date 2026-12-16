@@ -30,6 +30,13 @@ In **Actual cost**, expand a transaction to see its [invoice details](docs/previ
 
 The explorer has independent department, cost centre, category and account filters. Change the department to refresh the available centres; compatible selections stay in place. **Clear filters** keeps the selected period and budget basis. For June 2026, **Cloud services** spans Technology / Platforms (CHF 64,700) and Operations / Workplace and Procurement (CHF 5,400 and CHF 3,000). Changing the explorer does not change the overview tab.
 
+## Investigate a cost
+
+1. Choose a month, account, party or currency in the charts. Select it again to undo, or remove an active filter. **Cumulative** changes the trend, not the records: selecting June still isolates June. The dashed line shows the matching budget; it disappears for slices without an allocated budget.
+2. **Find records** matches invoice, transaction, ledger, party, account or description. Min/max are inclusive CHF amounts. Sort with a column heading or **Sort by**. Original amounts sort within currency. **Clear selection** removes record filters while retaining the organizational scope.
+3. Expand a transaction to copy its references. **Export CSV** includes every matching row in the selected order, not just the current page of 12. Original currency and booked CHF are separate fields. Export is disabled for empty results or an incomplete snapshot.
+4. Use Back/Forward or copy the URL to reopen the investigation, including the metric, filters, ordering, page and expanded record. These sample searches are visible in URLs and browser history; use synthetic data only.
+
 ## Try one comparison
 
 Select **June 2026 → Technology → Platforms**, with **Original + transfers**. Budget is **CHF 72,500**, actual is **CHF 81,800**, and open commitments are **CHF 10,300**. Change *Group by* from *Category* to *Account*: none of those totals should move. Select *62010 Cloud hosting* to see the monthly activity.

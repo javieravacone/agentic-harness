@@ -2,7 +2,7 @@ import reflex as rx
 
 from .explorer import budget, explorer, headlines, new_window, switch
 from .report import BUDGETS, GROUPS
-from .state import DEPARTMENTS, PERIODS, DashboardState as S, DisplayRow, month_name
+from .state import DEPARTMENTS, PERIODS, DashboardState as S, DisplayRow, ExplorerState, month_name
 
 
 el = rx.el
@@ -223,4 +223,4 @@ def index():
 app = rx.App(stylesheets=["/ledger.css", "/explorer.css"])
 app.add_page(index, route="/", title="Administrative expenses | Cost reporting",
              description="Explore year-to-date expenses, budget variance and open commitments using synthetic data.")
-app.add_page(explorer, route="/expense", title="Expense analysis | Cost reporting")
+app.add_page(explorer, route="/expense", title="Expense analysis | Cost reporting", on_load=ExplorerState.restore)
