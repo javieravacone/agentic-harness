@@ -10,6 +10,7 @@ client environment. The model proposes; certified data, tests, reviewers and own
 | [`prompts/`](prompts/README.md) | Copilot prompt files (`*.prompt.md`) and their registry |
 | [`skills/`](skills/README.md) | Agent skills (`SKILL.md` + scripts) and their registry |
 | [Administrative expenses](examples/admin-expenses-reflex/README.md) | Runnable Reflex dashboard with a synthetic dataset, desktop and mobile previews, and interaction tests |
+| [Web dashboard kit](skills/web-dashboards.md) | Seven design skills, a Copilot instruction and installation steps for another repository |
 
 ## Environment assumptions
 

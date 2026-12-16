@@ -11,6 +11,7 @@ Install a skill by copying its folder to one of:
 
 | Skill | Source | Needs | Status |
 | --- | --- | --- | --- |
+| [Web dashboard kit: seven skills](web-dashboards.md) | [Sources, revisions and licenses](web-dashboards.md#source-and-client-review) | Text only; [Copilot instructions](../.github/copilot-instructions.md) | Client approval pending |
 | [`sql-server-lineage`](sql-server-lineage/SKILL.md) | This repository | Python 3, `sqlcmd` or SSMS | Draft: script tested with fixtures; SQL scripts not yet run on a real server |
 | [`data-app-frontend`](data-app-frontend/SKILL.md) | Anthropic frontend-design + Impeccable (Apache-2.0; [pins and changes](data-app-frontend/NOTICE.md)) | Text only; [install prompt](../prompts/install-data-app-frontend.prompt.md) | Draft: client approval and upload-form pilot pending |
 | `archify` | Third party, [tt-a1i/archify](https://github.com/tt-a1i/archify), MIT | Node 18+, Chrome or Edge, terminal | Pending audit; not copied here |
