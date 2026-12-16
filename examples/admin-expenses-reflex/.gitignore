@@ -1,0 +1,9 @@
+.venv/
+.web/
+.states/
+__pycache__/
+*.pyc
+.pytest_cache/
+!admin_expenses/sample.csv
+node_modules/
+reflex.lock

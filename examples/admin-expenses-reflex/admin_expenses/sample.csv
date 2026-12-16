@@ -1,0 +1,21 @@
+period,fiscal_year,closed,department,cost_centre,category,account,original,transfers,actual,committed
+2026-03,2025/26,yes,Technology,Platforms,Cloud services,62010 Cloud hosting,17000,0,16800,1500
+2026-04,2026/27,yes,Technology,Platforms,Cloud services,62010 Cloud hosting,18000,0,19300,8100
+2026-04,2026/27,yes,Technology,Applications,Software,62020 Software licences,14000,0,15200,5200
+2026-04,2026/27,yes,Technology,Platforms,Software,62025 Monitoring tools,5500,0,5200,1200
+2026-04,2026/27,yes,Operations,Workplace,Premises,63100 Building services,25000,0,22500,5200
+2026-04,2026/27,yes,Operations,Procurement,Professional services,65400 Advisory services,12000,0,8600,5800
+2026-04,2026/27,yes,Corporate services,People,Staff development,66200 Learning,6000,0,3600,800
+2026-05,2026/27,yes,Technology,Platforms,Cloud services,62010 Cloud hosting,18000,2000,21600,10500
+2026-05,2026/27,yes,Technology,Applications,Software,62020 Software licences,14000,2000,15800,6400
+2026-05,2026/27,yes,Technology,Platforms,Software,62025 Monitoring tools,5500,0,5600,1900
+2026-05,2026/27,yes,Operations,Workplace,Premises,63100 Building services,25000,0,23200,3700
+2026-05,2026/27,yes,Operations,Procurement,Professional services,65400 Advisory services,12000,1000,10000,7500
+2026-05,2026/27,yes,Corporate services,People,Staff development,66200 Learning,6000,-1000,4700,450
+2026-06,2026/27,yes,Technology,Platforms,Cloud services,62010 Cloud hosting,18000,0,23800,9300
+2026-06,2026/27,yes,Technology,Applications,Software,62020 Software licences,14000,0,17400,4200
+2026-06,2026/27,yes,Technology,Platforms,Software,62025 Monitoring tools,5500,0,6300,1000
+2026-06,2026/27,yes,Operations,Workplace,Premises,63100 Building services,25000,0,22900,3200
+2026-06,2026/27,yes,Operations,Procurement,Professional services,65400 Advisory services,12000,0,12200,6600
+2026-06,2026/27,yes,Corporate services,People,Staff development,66200 Learning,6000,0,5200,0
+2026-07,2026/27,no,Technology,Platforms,Cloud services,62010 Cloud hosting,18000,0,24000,5000
