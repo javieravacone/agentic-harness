@@ -158,9 +158,70 @@ class DashboardState(rx.State):
         self.basis, self.group, self.selected = BUDGETS[0], "Category", ""
 
 
+@dataclass
+class Selection:
+    department: str
+    centre: str
+    category: str
+    account: str
+    departments: list[str]
+    centres: list[str]
+    categories: list[str]
+    accounts: list[str]
+
+
+def explorer_selection(period, picks):
+    year = next((r.fiscal_year for r in SAMPLE if r.closed and r.period == period), "")
+    rows = [r for r in SAMPLE if r.closed and r.fiscal_year == year and r.period <= period]
+    chosen, choices = [], []
+    for field in ("department", "centre", "category", "account"):
+        options = sorted({getattr(r, field) for r in rows})
+        value = picks.get(field, "")
+        if value not in options:
+            value = ""
+        if value:
+            rows = [r for r in rows if getattr(r, field) == value]
+        chosen.append(value)
+        choices.append(options)
+    return Selection(*chosen, *choices)
+
+
 class ExplorerState(rx.State):
     choice: str = ""
     ordering: str = "Latest first"
+    expanded: str = ""
+    picks: dict[str, str] | None = None
+
+    @rx.var
+    def selection(self) -> Selection:
+        q = self.router.url.query_parameters
+        if self.picks is not None:
+            return explorer_selection(q.get("period", ""), self.picks)
+        initial = {"department": q.get("department", ""), "centre": q.get("centre", "")}
+        if q.get("item") and q.get("group") in GROUPS:
+            initial[GROUPS[q["group"]]] = q["item"]
+        return explorer_selection(q.get("period", ""), initial)
+
+    @rx.event
+    def narrow(self, field: str, value: str):
+        options = {"department": self.selection.departments, "centre": self.selection.centres,
+                   "category": self.selection.categories, "account": self.selection.accounts}
+        if field not in options or (value and value not in options[field]):
+            return
+        picks = {key: getattr(self.selection, key) for key in options}
+        picks[field] = value
+        self.picks = picks
+        self.expanded = ""
+
+    @rx.event
+    def clear_scope(self):
+        self.picks = {}
+        self.expanded = ""
+
+    @rx.event
+    def toggle_record(self, transaction: str):
+        if self.detail and any(r.transaction == transaction for r in self.detail.records):
+            self.expanded = "" if transaction == self.expanded else transaction
 
     @rx.var
     def metric(self) -> str:
@@ -169,6 +230,7 @@ class ExplorerState(rx.State):
     @rx.event
     def select_cost(self, committed: bool):
         self.choice = "committed" if committed else "actual"
+        self.expanded = ""
 
     @rx.event
     def change_order(self, ordering: str):
@@ -181,4 +243,10 @@ class ExplorerState(rx.State):
         if q.get("period") not in PERIODS or q.get("group") not in GROUPS or q.get("basis") not in BUDGETS:
             return None
         filters = Filters(q["period"], q.get("department", ""), q.get("centre", ""), q["basis"], q["group"])
-        return explore(SAMPLE, filters, q.get("item", ""), self.metric, self.ordering == "Highest amount")
+        item = q.get("item", "")
+        if self.picks is not None and self.metric in ("actual", "committed"):
+            s = self.selection
+            group = "Account" if s.account else "Cost centre" if s.centre and not s.category else "Category"
+            filters = Filters(q["period"], s.department, s.centre, q["basis"], group)
+            item = s.account or s.category or s.centre
+        return explore(SAMPLE, filters, item, self.metric, self.ordering == "Highest amount")

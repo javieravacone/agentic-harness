@@ -10,13 +10,26 @@ from .report import GROUPS, Filters, build_report
 # Demo annual allocations are independent of the monthly YTD budget.
 PLANS = {
     "2025/26": {"62010": 18000},
-    "2026/27": {"62010": 68000, "62020": 86000, "62025": 35000,
-                "63100": 310000, "65400": 150000, "66200": 72000},
+    "2026/27": {"62010": 68000, "62011": 5800, "62012": 3500, "62020": 86000, "62025": 35000,
+                "63100": 304200, "65400": 146500, "66200": 72000},
 }
 PARTIES = {
     "62010": ("Nimbus Works", "USD"), "62020": ("Orchid Labs", "EUR"),
+    "62011": ("Signal Grove", "EUR"), "62012": ("Nimbus Works", "GBP"),
     "62025": ("Signal Grove", "CHF"), "63100": ("Elm Works", "CHF"),
     "65400": ("Cobalt Studio", "GBP"), "66200": ("Linden Academy", "EUR"),
+}
+# Illustrative centimes of CHF per original currency unit. Never used for reporting totals.
+FX = {"CHF": 100, "USD": 88, "EUR": 95, "GBP": 112}
+INVOICE_ITEMS = {
+    "62010": ("Compute capacity", "Data transfer", "Backup storage"),
+    "62011": ("Archive storage", "Storage requests", "Data retrieval"),
+    "62012": ("Managed hosting", "Network access", "Backup coverage"),
+    "62020": ("User licences", "Module subscriptions", "Support renewal"),
+    "62025": ("Monitoring seats", "Log ingestion", "Alert delivery"),
+    "63100": ("Office rent", "Building maintenance", "Cleaning services"),
+    "65400": ("Advisory retainer", "Process review", "Research services"),
+    "66200": ("Course fees", "Workshop facilitation", "Learning materials"),
 }
 
 
@@ -100,12 +113,60 @@ class Mark:
 
 
 @dataclass
+class CurrencyMark(Mark):
+    original: str
+    percentage: str
+
+
+@dataclass
 class Entry:
     period: str
     account: str
     party: str
     currency: str
     value: str
+    ledger: str
+    transaction: str
+    description: str
+    original: str
+    rate: str
+    department: str
+    centre: str
+    invoice: str
+
+
+def money(cents):
+    if cents is None:
+        return "—"
+    whole, fraction = divmod(abs(cents), 100)
+    return ("−" if cents < 0 else "") + f"{whole:,}.{fraction:02d}"
+
+
+def sample_records(row, committed):
+    """Split only synthetic actuals. Allocate the rounding remainder to the last invoice."""
+    code = row.account.split()[0]
+    party, currency = PARTIES.get(code, ("Unassigned", "CHF"))
+    descriptions = INVOICE_ITEMS.get(code, ("Services", "Materials", "Support"))
+    if committed:
+        parts = [(party, currency, row.committed, "Open commitment")]
+    else:
+        first, second = row.actual * 55 // 100, row.actual * 30 // 100
+        parts = [
+            (party, currency, first, descriptions[0]),
+            ("Meridian Partners", "EUR" if currency != "EUR" else "GBP", second, descriptions[1]),
+            ("Alpine Supply", "CHF" if currency != "CHF" else "USD", row.actual - first - second, descriptions[2]),
+        ]
+    period = row.period.replace("-", "")
+    ledger = f"GL-{period}-{code}"
+    for index, (vendor, unit, value, description) in enumerate(parts, 1):
+        reference = f"{period}-{code}-{index}"
+        rate = FX[unit]
+        cents = None if value is None else (value * 10000 + rate // 2) // rate
+        yield value, cents, Entry(
+            row.period, row.account, vendor, unit, amount(value), ledger,
+            ("PO-" if committed else "TX-") + reference, description, money(cents),
+            money(rate), row.department, row.centre, "" if committed else "INV-" + reference,
+        )
 
 
 @dataclass
@@ -115,7 +176,7 @@ class Exploration:
     total: str
     accounts: list[Mark]
     parties: list[Mark]
-    currencies: list[Mark]
+    currencies: list[CurrencyMark]
     months: list[Mark]
     path: str
     records: list[Entry]
@@ -161,18 +222,18 @@ def explore(lines, filters, item, metric="actual", largest_first=False):
             path.append(f"{'L' if connected else 'M'}{x:.2f} {y:.2f}")
         connected = value is not None
 
-    # The sample grain is one account per centre and month, not individual invoices.
-    aggregates = [defaultdict(int) for _ in range(3)]
+    accounts, parties, currencies, originals = (defaultdict(int) for _ in range(4))
     entries = []
     for r in relevant:
         if committed and r.period != filters.period:
             continue
-        party, currency = PARTIES.get(r.account.split()[0], ("Unassigned", "—"))
-        value = getattr(r, metric)
-        if value is not None:
-            for group, key in zip(aggregates, (r.account, party, currency)):
-                group[key] += value
-        entries.append((r.period, value, Entry(r.period, r.account, party, currency, amount(value))))
+        for value, cents, record in sample_records(r, committed):
+            if value is not None:
+                accounts[r.account] += value
+                parties[record.party] += value
+                currencies[record.currency] += value
+                originals[record.currency] += cents
+            entries.append((r.period, value, record))
     entries.sort(key=lambda e: ((e[1] or 0), e[0]) if largest_first else (e[0], e[1] or 0), reverse=True)
     total = getattr(focus, metric)
 
@@ -182,5 +243,8 @@ def explore(lines, filters, item, metric="actual", largest_first=False):
         largest = max(group.values(), default=0)
         return [Mark(k, amount(v), share(v, largest)) for k, v in sorted(group.items(), key=lambda x: -x[1])]
 
-    return Exploration(item or METRICS[metric], scope, amount(total), *(ranks(g) for g in aggregates),
+    split = [CurrencyMark(mark.label, mark.value, share(currencies[mark.label], total), money(originals[mark.label]),
+                          f"{currencies[mark.label] / total:.1%}" if total else "—")
+             for mark in ranks(currencies)]
+    return Exploration(item or METRICS[metric], scope, amount(total), ranks(accounts), ranks(parties), split,
                        months, " ".join(path), [e[2] for e in entries], None)

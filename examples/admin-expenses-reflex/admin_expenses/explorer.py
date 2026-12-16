@@ -1,6 +1,6 @@
 import reflex as rx
 
-from .analysis import METRICS, Allocation, Entry, Mark
+from .analysis import METRICS, Allocation, CurrencyMark, Entry, Mark
 from .state import DashboardState as S, ExplorerState as E
 
 el = rx.el
@@ -75,14 +75,63 @@ def rankings(title, rows):
                                            rx.foreach(rows, rank)), class_name="rank-group")
 
 
+def currency_rank(mark: rx.Var[CurrencyMark]):
+    return el.div(
+        el.div(el.b(mark.label), el.span(mark.percentage), el.b("CHF ", mark.value)),
+        el.div(el.i(class_name="rank-fill", style={"transform": "scaleX(" + mark.size + ")"}),
+               class_name="rank-track"),
+        el.small(mark.label, " ", mark.original, " original"), class_name="ranking currency-rank",
+    )
+
+
 def month(mark: rx.Var[Mark]):
     return el.div(rx.cond(mark.value != "—", el.i(style={"bottom": mark.size})),
                   el.div(el.span(mark.label), el.b(mark.value)), class_name="month-point")
 
 
 def entry(row: rx.Var[Entry]):
-    return el.tr(el.th(row.period, scope="row"), el.td(row.account), el.td(row.party),
-                 el.td(row.currency), el.td(el.b(row.value)))
+    opened = E.expanded == row.transaction
+    panel_id = "record-" + row.transaction
+    invoice = rx.cond(row.invoice != "",
+                      new_window("about:blank", "PDF ↗", class_name="invoice-link",
+                                 title="Demo link only · No PDF available",
+                                 custom_attrs={"aria-label": row.invoice + " · Demo link opens a blank tab"}),
+                      el.span("—", title="No invoice for open commitments"))
+    return rx.fragment(
+        el.tr(
+            el.td(row.ledger),
+            el.th(el.button(el.span(class_name="disclosure", custom_attrs={"aria-hidden": "true"}),
+                            row.transaction, type="button", class_name="group-button",
+                            custom_attrs={"aria-expanded": opened, "aria-controls": panel_id},
+                            on_click=E.toggle_record(row.transaction)), scope="row"),
+            el.td(row.period), el.td(row.party), el.td(row.description), el.td(invoice),
+            el.td(row.currency, " ", row.original), el.td(el.b(row.value)),
+            class_name=rx.cond(opened, "record-line is-open", "record-line"),
+        ),
+        rx.cond(opened, el.tr(el.td(
+            el.div(el.dl(*[el.div(el.dt(label), el.dd(value)) for label, value in (
+                ("General ledger", row.ledger), ("Period", row.period), ("Account", row.account),
+                ("Department", row.department), ("Cost centre", row.centre),
+                ("Party name", row.party), ("Description", row.description),
+                ("Invoice", rx.cond(row.invoice != "", row.invoice, "Not invoiced")),
+                ("Original amount", row.currency + " " + row.original),
+                ("Sample exchange rate", "1 " + row.currency + " = " + row.rate + " CHF"),
+                ("Total amount", "CHF " + row.value),
+            )]), id=panel_id, class_name="invoice-detail"),
+            col_span=8, class_name="record-panel"))),
+    )
+
+
+def records_table():
+    return el.div(el.table(
+        el.thead(el.tr(*[el.th(h, scope="col") for h in (
+            "General ledger", "Transaction", "Period", "Party name", "Description",
+            "Invoice", "Original amount", "Total amount (CHF)",
+        )])),
+        el.tbody(rx.foreach(E.detail.records, entry)),
+        el.tfoot(el.tr(el.th("Total amount", col_span=7, scope="row"), el.td(E.detail.total))),
+        class_name="records-table"),
+        class_name="table-scroll", tab_index=0, role="region", custom_attrs={"aria-label": "Expense records"})
 
 
 def plan_row(row: rx.Var[Allocation]):
@@ -114,6 +163,25 @@ def plan_detail():
     )
 
 
+def detail_filters():
+    def selector(label, key, current, choices, placeholder):
+        return el.label(el.span(label),
+                        el.select(el.option(placeholder, value=""),
+                                  rx.foreach(choices, lambda value: el.option(value, value=value)),
+                                  value=current, on_change=lambda value: E.narrow(key, value)),
+                        class_name="field")
+
+    s = E.selection
+    return el.section(
+        selector("Department", "department", s.department, s.departments, "All departments"),
+        selector("Cost centre", "centre", s.centre, s.centres, "All cost centres"),
+        selector("Category", "category", s.category, s.categories, "All categories"),
+        selector("Account", "account", s.account, s.accounts, "All accounts"),
+        el.button("Clear filters", type="button", on_click=E.clear_scope, class_name="quiet-button"),
+        class_name="detail-filters", custom_attrs={"aria-label": "Expense filters"},
+    )
+
+
 def explorer():
     detail = E.detail
     committed = E.metric == "committed"
@@ -124,6 +192,7 @@ def explorer():
             el.div(
                 el.div(el.div(el.h1(detail.label), el.p(detail.scope)),
                        switch("Actual cost", "Committed cost", committed, E.select_cost), class_name="page-heading"),
+                detail_filters(),
                 el.section(
                     el.div(el.div(el.p(rx.cond(committed, "Open at month end", "Actual year to date")),
                                   el.h2("CHF ", detail.total, class_name="explorer-total")),
@@ -137,19 +206,19 @@ def explorer():
                                          rx.foreach(detail.months, month), class_name="trend-plot"),
                                   class_name="trend"),
                            el.div(rankings("By account", detail.accounts), rankings("By party", detail.parties),
-                                  rankings("By currency", detail.currencies), class_name="rank-groups"),
+                                  el.section(el.h3("By currency"),
+                                             rx.cond(detail.total == "—", el.p("Incomplete snapshot"),
+                                                     rx.foreach(detail.currencies, currency_rank)),
+                                             class_name="rank-group currency-group"), class_name="rank-groups"),
                            class_name="explorer-charts", key=E.metric),
                     class_name="surface explorer-chart"),
                 el.section(el.div(el.h2(rx.cond(committed, "Open balances", "Expense records")),
                                   el.label("Sort by", el.select(el.option("Latest first"), el.option("Highest amount"),
                                                                value=E.ordering, on_change=E.change_order),
                                            class_name="field"), class_name="section-heading"),
-                           el.p("Synthetic account-month records. Party and currency are illustrative. All amounts in CHF.",
-                                class_name="finding"),
-                           el.div(el.table(el.thead(el.tr(*[el.th(h, scope="col") for h in
-                                                       ("Period", "Account", "Party", "Currency", "CHF amount")])),
-                                           el.tbody(rx.foreach(detail.records, entry))), class_name="table-scroll",
-                                  tab_index=0, role="region", custom_attrs={"aria-label": "Expense records"}),
+                           el.p(rx.cond(committed, "Select a transaction for its month-end balance. No invoice has been issued.",
+                                        "Select a transaction for invoice details. Demo PDF links open a blank tab."),
+                                class_name="finding"), records_table(),
                            class_name="surface entry-list"),
                 class_name="explorer")),
             el.section(el.h2("No matching expense"), el.p("Open a row from the expense overview."),

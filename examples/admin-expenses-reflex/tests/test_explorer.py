@@ -8,6 +8,23 @@ from admin_expenses.sample import load_sample
 
 
 class ExpenseExplorerTests(unittest.TestCase):
+    def test_invoice_currencies_reconcile_with_the_filtered_chf_total(self):
+        lines = load_sample()
+        scope = Filters("2026-06", "Technology", "Platforms")
+        view = explore(lines, scope, "Cloud services")
+        self.assertGreaterEqual(len(view.currencies), 3)
+        self.assertEqual(len(view.records), len({r.transaction for r in view.records}))
+        self.assertEqual(view.total, "64,700")
+        self.assertEqual(sum(int(r.value.replace(",", "")) for r in view.records), 64700)
+        for currency in view.currencies:
+            invoices = [r for r in view.records if r.currency == currency.label]
+            self.assertEqual(currency.value, f"{sum(int(r.value.replace(',', '')) for r in invoices):,}")
+            cents = sum(int(r.original.replace(",", "").replace(".", "")) for r in invoices)
+            self.assertEqual(currency.original, f"{cents // 100:,}.{cents % 100:02d}")
+        ranked = explore(lines, scope, "Cloud services", largest_first=True)
+        self.assertEqual(ranked.records, sorted(view.records, key=lambda row: int(row.value.replace(",", "")),
+                                                reverse=True))
+
     def test_annual_plan_is_not_ytd_and_transfers_follow_the_cutoff(self):
         lines = load_sample()
         for group in GROUPS:

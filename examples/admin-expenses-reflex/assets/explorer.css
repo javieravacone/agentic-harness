@@ -61,6 +61,14 @@
 .expense-link::after { content: ""; position: absolute; inset: 0; }
 .expense-label { display: inline-block; vertical-align: middle; }
 .explorer .page-heading { margin-bottom: 1.6rem; }
+.detail-filters { display: grid; grid-template-columns: 1fr 1fr 1fr 1.35fr auto; gap: .85rem;
+  align-items: end; margin-block: 0 1.35rem; }
+.detail-filters .field { grid-template-columns: minmax(0,1fr); }
+.detail-filters select { width: 100%; border-radius: .55rem; }
+@media (max-width:62rem) {
+  .detail-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
+  .detail-filters .quiet-button { justify-self: start; }
+}
 .explorer .page-heading h1 { font-size: clamp(2rem,3.4vw,3.25rem); overflow-wrap: anywhere; }
 .expense-app .explorer .explorer-total { font-size: clamp(2rem,3vw,3rem); font-weight: 500; letter-spacing: -.04em; }
 .explorer-charts { display: grid; grid-template-columns: 1fr 1.45fr; gap: 2.3rem;
@@ -84,6 +92,51 @@
 .entry-list table { min-width: 38rem; }
 .entry-list tr:not(:last-child),.entry-list thead { border-bottom: 1px solid var(--line); }
 .entry-list thead { background: #f6f8fb; }
+.rank-group:not(.currency-group) .ranking { margin-bottom: .65rem; }
+.ranking > div:first-child b:last-child { margin-left: auto; }
+.currency-rank small { font-size: .76rem; color: var(--muted); }
+.currency-rank span { margin-right: auto; color: var(--muted); }
+.entry-list:has(.records-table) .table-scroll { max-height: 37rem; scroll-padding: 3rem 0; }
+.expense-app .records-table { font-size: .83rem; }
+.records-table thead,.records-table tfoot { position: sticky; z-index: 1; }
+.records-table thead { top: 0; }
+.records-table tfoot { bottom: 0; background: var(--wash); font-weight: 650; }
+.records-table :is(td,th) { padding: .65rem .55rem; white-space: nowrap; }
+.records-table :is(.record-line,thead tr) > :nth-child(-n+6) { text-align: start; }
+.records-table .group-button { gap: .42rem; }
+.records-table .record-line > td:first-child { color: var(--muted); }
+.records-table .record-line:is(.is-open,:focus-within) { background: var(--wash); }
+.expense-app .entry-list a.invoice-link { color: var(--actual); display: inline-block; padding: .4rem .3rem; font-weight: 550; }
+.records-table .record-panel { padding: 0; text-align: start; white-space: normal; }
+.invoice-detail { background: #f6f9ff; padding: 1.2rem; }
+.invoice-detail dl { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; }
+.invoice-detail dt { color: var(--muted); font-size: .78rem; }
+.invoice-detail dd { overflow-wrap: anywhere; font-weight: 550; }
+@media (max-width:72rem) {
+  .expense-app .records-table { display: block; min-width: 0; }
+  .records-table :is(thead,tbody,tfoot) { display: block; }
+  .records-table :is(thead tr,.record-line) {
+    display: grid; grid-template-columns: 1.25fr .85fr 1.25fr .6fr 1.05fr 1fr; align-items: center;
+  }
+  .records-table :is(thead tr,.record-line) > :is(:first-child,:nth-child(5)) { display: none; }
+  .records-table :is(td,th) { white-space: normal; overflow-wrap: anywhere; }
+  .records-table .record-panel,.records-table tr:has(.record-panel) { display: block; }
+  .records-table tfoot tr { display: flex; justify-content: space-between; }
+  .invoice-detail dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:55rem) {
+  .records-table :is(thead tr,.record-line) { grid-template-columns: minmax(0,1fr) 4.5rem 5.5rem; }
+  .records-table :is(thead tr,.record-line) > :nth-child(6) { padding-inline: .25rem; text-align: center; white-space: nowrap; }
+  .records-table .invoice-link { white-space: nowrap; }
+  .records-table :is(thead tr,.record-line) > :is(:nth-child(3),:nth-child(4),:nth-child(7)) { display: none; }
+  .records-table .group-button { min-height: 44px; max-width: 100%; }
+  .invoice-detail dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .expense-app:not(:has(:focus-visible)) .invoice-detail { animation: reveal-scope 170ms var(--settle); }
+  .records-table .disclosure::before { transition: transform 150ms var(--settle); }
+  .records-table .group-button:focus-visible .disclosure::before { transition: none; }
+}
 @media (hover:hover) {
   .allocation:hover,.reading:hover,.entry-list tbody tr:hover { background: #f0f5ff; }
   .reading:hover i { transform: translate(2px,-2px); color: var(--actual); }

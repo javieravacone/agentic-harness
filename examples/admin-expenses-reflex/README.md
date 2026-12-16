@@ -20,7 +20,11 @@ Open <http://localhost:3000>. On Linux, make sure `unzip` is available. The firs
 
 Open **Annual budget**, **Actual cost**, **Committed cost** or **Available budget** in a separate tab. Blue shows actual costs; amber stripes mark open commitments. The black marker is the full-year plan. Click a group to explore it in a separate tab with the same period, department, centre, grouping and budget basis. In the breakdown, the chevron still expands monthly detail in place.
 
-Annual allocations and illustrative party/currency labels live in [analysis.py](admin_expenses/analysis.py). They are not inferred from transactions. The revised annual plan includes transfers through the selected close. Available budget subtracts actual spending to date and the current commitment snapshot. Missing balances remain unknown. The explorer shows one record per account, centre and month, not invoices or FX conversions.
+Annual allocations and illustrative invoice data live in [analysis.py](admin_expenses/analysis.py). The revised annual plan includes transfers through the selected close. Available budget subtracts actual spending to date and the current commitment snapshot. Missing balances remain unknown.
+
+In **Actual cost**, expand a transaction to see its [invoice details](docs/previews/invoice.png). Each synthetic account-month is split into three demo invoices (55%, 30%, remainder). Original amounts use fixed sample rates rounded to currency cents. **By currency** groups those originals separately and shows each currency's share of the booked CHF total. Invoice PDF links open a blank tab. **Committed cost** shows only the selected close's outstanding balances, not invoices.
+
+The explorer has independent department, cost centre, category and account filters. Change the department to refresh the available centres; compatible selections stay in place. **Clear filters** keeps the selected period and budget basis. For June 2026, **Cloud services** spans Technology / Platforms (CHF 64,700) and Operations / Workplace and Procurement (CHF 5,400 and CHF 3,000). Changing the explorer does not change the overview tab.
 
 ## Try one comparison
 
