@@ -5,6 +5,7 @@ from datetime import date
 
 import reflex as rx
 
+from .analysis import Board, Exploration, budget_board, destination, explore
 from .report import BUDGETS, GROUPS, Figures, Filters, build_report, closed_periods
 from .sample import load_sample
 
@@ -68,6 +69,21 @@ class DashboardState(rx.State):
     basis: str = BUDGETS[0]
     group: str = "Category"
     selected: str = ""
+    show_budget: bool = True
+
+    @rx.event
+    def select_budget(self, enabled: bool):
+        self.show_budget = enabled
+
+    @rx.var
+    def expense_links(self) -> dict[str, dict[str, str]]:
+        filters = Filters(self.period, self.department, self.centre, self.basis, self.group)
+        return {row.label: {metric: destination(filters, row.label, metric) for metric in ("actual", "committed")}
+                for row in self.view.rows}
+
+    @rx.var
+    def board(self) -> Board:
+        return budget_board(SAMPLE, Filters(self.period, self.department, self.centre, self.basis, self.group))
 
     @rx.var
     def closing_chart(self) -> list[DisplayRow]:
@@ -140,3 +156,29 @@ class DashboardState(rx.State):
     def reset_filters(self):
         self.period, self.department, self.centre = LATEST, "", ""
         self.basis, self.group, self.selected = BUDGETS[0], "Category", ""
+
+
+class ExplorerState(rx.State):
+    choice: str = ""
+    ordering: str = "Latest first"
+
+    @rx.var
+    def metric(self) -> str:
+        return self.choice or self.router.url.query_parameters.get("metric", "actual")
+
+    @rx.event
+    def select_cost(self, committed: bool):
+        self.choice = "committed" if committed else "actual"
+
+    @rx.event
+    def change_order(self, ordering: str):
+        if ordering in ("Latest first", "Highest amount"):
+            self.ordering = ordering
+
+    @rx.var
+    def detail(self) -> Exploration | None:
+        q = self.router.url.query_parameters
+        if q.get("period") not in PERIODS or q.get("group") not in GROUPS or q.get("basis") not in BUDGETS:
+            return None
+        filters = Filters(q["period"], q.get("department", ""), q.get("centre", ""), q["basis"], q["group"])
+        return explore(SAMPLE, filters, q.get("item", ""), self.metric, self.ordering == "Highest amount")

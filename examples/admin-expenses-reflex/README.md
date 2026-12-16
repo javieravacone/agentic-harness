@@ -16,7 +16,11 @@ Open <http://localhost:3000>. On Linux, make sure `unzip` is available. The firs
 
 ![Synthetic expense report with a monthly comparison, period summary and interactive expense table](docs/previews/desktop.png)
 
-[Mobile preview](docs/previews/mobile.png) · [Navigation and input handling](assets/report-nav.js) · [Layout and motion](assets/ledger.css)
+[Mobile preview](docs/previews/mobile.png) · [Actual cost explorer](docs/previews/detail.png) · [Navigation and input handling](assets/report-nav.js) · [Layout and motion](assets/explorer.css)
+
+Open **Annual budget**, **Actual cost**, **Committed cost** or **Available budget** in a separate tab. Blue shows actual costs; amber stripes mark open commitments. The black marker is the full-year plan. Click a group to explore it in a separate tab with the same period, department, centre, grouping and budget basis. In the breakdown, the chevron still expands monthly detail in place.
+
+Annual allocations and illustrative party/currency labels live in [analysis.py](admin_expenses/analysis.py). They are not inferred from transactions. The revised annual plan includes transfers through the selected close. Available budget subtracts actual spending to date and the current commitment snapshot. Missing balances remain unknown. The explorer shows one record per account, centre and month, not invoices or FX conversions.
 
 ## Try one comparison
 
@@ -48,8 +52,9 @@ With the example running on port 3000 and Node, Playwright and its Chromium brow
 ```sh
 node tests/report-nav.browser.mjs
 node tests/expense-row.browser.mjs
+node tests/explorer.browser.mjs
 ```
 
-The overview uses the [Zentra dashboard](https://dribbble.com/shots/26446179-Dashboard-for-payment-and-business-analytics) as a visual reference. Each blue bar is cumulative actual spending, and its horizontal marker is the budget for the same close. Focus or hover a month for exact figures. Use **View detail** beside the largest overspend to open the corresponding group with the current filters intact.
+The overview uses the [Zentra dashboard](https://dribbble.com/shots/26446179-Dashboard-for-payment-and-business-analytics) as a visual reference. Switch to **Spending trajectory** to see cumulative actual spending against the YTD budget at each close. Focus or hover a month for exact figures. Use **View detail** beside the largest overspend to open the corresponding group with the current filters intact.
 
 Bars rise on entry and resize when the reporting scope changes. The month inspector, filters and expanded rows use short transitions. With reduced motion enabled, every value and interaction remains available without animation. Amounts never count up.
