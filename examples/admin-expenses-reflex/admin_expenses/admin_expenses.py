@@ -199,9 +199,7 @@ def index():
                    *([field("Through period", S.period, S.change_period,
                             *[choice(p, month_name(p)) for p in reversed(PERIODS)])] if PERIODS else []),
                    class_name="page-heading", id="report"),
-            el.details(el.summary(el.strong("Report filters"), el.span(
-                rx.cond(S.department == "", "All departments", S.department), " / ",
-                rx.cond(S.centre == "", "All cost centres", S.centre), " / ", S.basis)),
+            el.details(el.summary(el.strong("Report filters"), el.span(S.filter_summary)),
                 filters(), class_name="scope-controls"),
             rx.cond(S.view.has_data, rx.fragment(
                 headlines(),
@@ -216,11 +214,12 @@ def index():
                                class_name="empty-state", role="status")),
             methodology(),
             class_name="workspace",
-        ), rx.script(src="/report-nav.js"), class_name="expense-app",
+        ), el.button(type="button", hidden=True, on_click=S.restore, custom_attrs={"data-restore-query": "true"}),
+        rx.script(src="/report-nav.js"), class_name="expense-app", custom_attrs={"data-permalink": S.permalink},
     )
 
 
 app = rx.App(stylesheets=["/ledger.css", "/explorer.css"])
-app.add_page(index, route="/", title="Administrative expenses | Cost reporting",
+app.add_page(index, route="/", title="Administrative expenses | Cost reporting", on_load=S.restore,
              description="Explore year-to-date expenses, budget variance and open commitments using synthetic data.")
 app.add_page(explorer, route="/expense", title="Expense analysis | Cost reporting", on_load=ExplorerState.restore)

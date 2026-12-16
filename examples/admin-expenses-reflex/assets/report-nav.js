@@ -19,15 +19,17 @@
       }
       routed = location.search;
     });
+    let first = location.pathname === "/" && !app.dataset.permalink;
     new MutationObserver(() => {
       const url = app.dataset.permalink;
       if (url && url !== location.pathname + location.search) {
         const input = document.activeElement.closest(".record-controls input");
         // One Back step per editing session instead of one per keystroke.
-        if (input && input === editing) history.replaceState(history.state, "", url + location.hash);
+        if (first || (input && input === editing)) history.replaceState(history.state, "", url + location.hash);
         else history.pushState(history.state, "", url + location.hash);
         editing = input;
       }
+      first = false;
     }).observe(app, { attributes: true, attributeFilter: ["data-permalink"] });
   }
   if (app && !app.dataset.copyBound) {
@@ -49,6 +51,7 @@
   nav.dataset.bound = "true";
   const root = document.documentElement;
   let requested = location.hash;
+  let landing = new URLSearchParams(location.search).has("record") ? "#records" : requested;
   let frame = 0;
 
   function activateDestination() {
@@ -66,6 +69,14 @@
     if (!links.length) return;
     const headerHeight = header.offsetHeight;
     root.style.setProperty("--report-header", `${headerHeight}px`);
+    // A fragment can arrive before the report rows have hydrated.
+    if (landing && links.some(a => a.hash === landing)) {
+      const section = document.getElementById(landing.slice(1));
+      const target = section.querySelector(".record-line.is-open .group-button") || section;
+      requested = landing;
+      landing = "";
+      target.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     const nearEnd = scrollY > 1 && Math.ceil(scrollY + innerHeight) >= root.scrollHeight - 2;
     const line = headerHeight + Math.min(100, innerHeight * 0.17);
     let current = links.find(a => a.hash === requested);
@@ -100,16 +111,50 @@
     if (!main) return;
     // A click or keyboard focus identifies the section more precisely than
     // the viewport threshold, especially when two sections fit on screen.
-    const section = e.target.closest("#breakdown, #calculations");
-    requested = section ? `#${section.id}` : "#report";
+    const section = e.target.closest("#breakdown, #calculations, #charts, #comparison, #records");
+    requested = section ? `#${section.id}` : nav.querySelector("a").hash;
     schedule();
   }
   window.addEventListener("pointerdown", followInteraction, { passive: true });
   window.addEventListener("focusin", followInteraction);
+  function inspect(point) {
+    const previous = app.querySelector(".chart-inspect[data-inspecting]");
+    if (point === previous) return;
+    previous?.removeAttribute("data-inspecting");
+    if (point) point.dataset.inspecting = "true";
+  }
+  for (const event of ["focusin", "pointerdown"]) {
+    app.addEventListener(event, e => inspect(e.target.closest(".chart-inspect")));
+  }
+  app.addEventListener("pointermove", e => {
+    if (e.pointerType !== "touch") inspect(e.target.closest(".chart-inspect"));
+  }, { passive: true });
+  app.addEventListener("pointerout", e => {
+    if (e.pointerType === "touch" || root.hasAttribute("data-report-keyboard")) return;
+    const point = e.target.closest(".chart-inspect[data-inspecting]");
+    if (point && !point.contains(e.relatedTarget)) inspect(null);
+  });
+  app.addEventListener("focusout", e => {
+    if (e.target.matches(".chart-inspect[data-inspecting]")) inspect(null);
+  });
   window.addEventListener("keydown", e => {
     if (!e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey)
       root.setAttribute("data-report-keyboard", "");
-    if (e.defaultPrevented || e.target.closest?.("select, input, textarea, [contenteditable=true]")) return;
+    if (e.defaultPrevented || e.isComposing || e.target.closest?.("select, input, textarea, [contenteditable=true]")) return;
+    if (e.key === "Escape") {
+      if (app.querySelector("[data-inspecting]")) return inspect(null);
+      const disclosure = e.target.closest("details[open]");
+      if (disclosure) {
+        disclosure.open = false;
+        return disclosure.querySelector("summary").focus();
+      }
+      const region = e.target.closest("#records, #breakdown, #comparison");
+      const expanded = region?.querySelector(".group-button[aria-expanded=true]");
+      if (expanded) {
+        expanded.focus();
+        expanded.click();
+      }
+    }
     if (e.key === " " && e.target.closest?.("button, summary, [role=button]")) return;
     if (["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(e.key)) followScroll();
   });
@@ -123,7 +168,7 @@
     e.preventDefault();
     requested = a.hash;
     if (target.id === "calculations") target.open = true;
-    if (location.hash !== a.hash) history.pushState(null, "", a.hash);
+    if (location.hash !== a.hash) history.pushState(history.state, "", a.hash);
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "start" });

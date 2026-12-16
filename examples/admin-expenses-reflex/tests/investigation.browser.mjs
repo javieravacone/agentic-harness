@@ -51,6 +51,11 @@ try {
   await total("5,400");
   await detail.goForward();
   await total("750");
+  await detail.locator(".month-point").filter({ hasText: "2026-05" }).click();
+  await total("600");
+  await detail.getByText("Open at May 2026 close", { exact: true }).waitFor();
+  assert.equal(await detail.locator(".record-line").count(), 1);
+  assert.equal(await detail.locator(".invoice-link").count(), 0);
   await detail.close();
 
   const cloud = await open(row.locator("strong"), "73,100");

@@ -16,7 +16,7 @@ Open <http://localhost:3000>. On Linux, make sure `unzip` is available. The firs
 
 ![Synthetic expense report with a monthly comparison, period summary and interactive expense table](docs/previews/desktop.png)
 
-[Mobile preview](docs/previews/mobile.png) · [Actual cost explorer](docs/previews/detail.png) · [Navigation and input handling](assets/report-nav.js) · [Layout and motion](assets/explorer.css)
+[Mobile preview](docs/previews/mobile.png) · [Budget reconciliation](docs/previews/reconciliation.png) · [Actual cost explorer](docs/previews/detail.png) · [Navigation and input handling](assets/report-nav.js) · [Layout and motion](assets/explorer.css)
 
 Open **Annual budget**, **Actual cost**, **Committed cost** or **Available budget** in a separate tab. Blue shows actual costs; amber stripes mark open commitments. The black marker is the full-year plan. Click a group to explore it in a separate tab with the same period, department, centre, grouping and budget basis. In the breakdown, the chevron still expands monthly detail in place.
 
@@ -36,6 +36,8 @@ The explorer has independent department, cost centre, category and account filte
 2. **Find records** matches invoice, transaction, ledger, party, account or description. Min/max are inclusive CHF amounts. Sort with a column heading or **Sort by**. Original amounts sort within currency. **Clear selection** removes record filters while retaining the organizational scope.
 3. Expand a transaction to copy its references. **Export CSV** includes every matching row in the selected order, not just the current page of 12. Original currency and booked CHF are separate fields. Export is disabled for empty results or an incomplete snapshot.
 4. Use Back/Forward or copy the URL to reopen the investigation, including the metric, filters, ordering, page and expanded record. These sample searches are visible in URLs and browser history; use synthetic data only.
+
+Use **Charts**, **Compare** and **Records** to jump directly between sections, including on a phone. On the overview, hover, tap or focus a month in **Spending trajectory** for exact values. Escape dismisses the inspector without moving focus. In the breakdown and records tables, Enter or Space toggles a disclosure and Escape returns focus to its trigger.
 
 ## Try one comparison
 
@@ -69,6 +71,7 @@ node tests/report-nav.browser.mjs
 node tests/expense-row.browser.mjs
 node tests/explorer.browser.mjs
 node tests/investigation.browser.mjs
+node tests/accessibility.browser.mjs
 ```
 
 The overview uses the [Zentra dashboard](https://dribbble.com/shots/26446179-Dashboard-for-payment-and-business-analytics) as a visual reference. Switch to **Spending trajectory** to see cumulative actual spending against the YTD budget at each close. Focus or hover a month for exact figures. Use **View detail** beside the largest overspend to open the corresponding group with the current filters intact.

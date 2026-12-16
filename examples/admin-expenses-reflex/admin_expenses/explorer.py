@@ -1,6 +1,6 @@
 import reflex as rx
 
-from .analysis import FX, MEASURES, METRICS, Allocation, CurrencyMark, Division, Entry, Mark, MonthMark
+from .analysis import FX, MEASURES, METRICS, Allocation, CurrencyMark, Division, Entry, MonthMark, RankMark
 from .records import HEADERS
 from .state import DashboardState as S, ExplorerState as E
 
@@ -20,12 +20,21 @@ def new_window(href, *content, **props):
 
 
 def stack(row):
+    def target(key, left, width):
+        return new_window(row.links[key], el.span(MEASURES[key], class_name="sr-only"),
+                          title=MEASURES[key] + " · CHF " + getattr(row, key), tab_index=-1,
+                          style={"left": left, "width": width}, class_name="track-link")
+
     return el.div(
         el.i(class_name="reserved", style={"transform": "scaleX(" + row.used_width + ")"}),
         el.i(class_name="used", style={"transform": "scaleX(" + row.actual_width + ")"}),
         rx.cond(row.budget != "—", el.i(class_name="plan-mark",
                                        style={"transform": "translateX(" + row.budget_mark + ")"})),
-        class_name="allocation-track", custom_attrs={"aria-hidden": "true"},
+        rx.cond(row.budget != "—", target("budget", "0%", "100%")),
+        target("committed", "0%", row.used_width),
+        target("actual", "0%", row.actual_width),
+        rx.cond(row.budget != "—", target("budget", "calc(" + row.budget_mark + " - 4px)", "8px")),
+        class_name="allocation-track",
     )
 
 
@@ -78,10 +87,11 @@ def mark_button(mark, field, *children, css="ranking"):
 
 
 def rankings(title, rows, field):
-    def rank(mark: rx.Var[Mark]):
+    def rank(mark: rx.Var[RankMark]):
         return mark_button(mark, field, el.div(el.span(mark.label), el.b(mark.value)),
                            el.div(el.i(class_name="rank-fill", style={"transform": "scaleX(" + mark.size + ")"}),
-                                  class_name="rank-track"))
+                                  class_name="rank-track"),
+                           el.small(mark.percentage, " of selection", class_name="rank-note"))
 
     return el.section(el.h3(title), rx.cond(E.detail.total == "—", el.p("Incomplete snapshot"),
                                            rx.foreach(rows, rank)), class_name="rank-group")
@@ -100,7 +110,8 @@ def month(mark: rx.Var[MonthMark]):
     return mark_button(mark, "month",
                        rx.cond(mark.value != "—", el.i(style={"bottom": mark.size})),
                        el.div(el.span(mark.label), el.b(mark.value),
-                              rx.cond(mark.budget != "—", el.small("Plan ", mark.budget))), css="month-point")
+                              rx.cond(mark.budget != "—", el.small("Plan ", mark.budget)),
+                              el.small(mark.note, class_name="rank-note")), css="month-point")
 
 
 def trends():
@@ -122,7 +133,8 @@ def trends():
                       rx.foreach(E.detail.months, month), class_name="trend-plot"), class_name="trend-scroll"),
         el.p(rx.cond(E.metric == "committed", "Select a month to see its closing balance.",
                      rx.cond(cumulative, "Cumulative line. Select a month to isolate that month’s invoices.",
-                             "Select a month to isolate its invoices."))), class_name="trend")
+                             rx.cond(E.detail.budget_path != "", "Solid: actual. Dashed: budget.",
+                                     "No budget is assigned to this selection.")))), class_name="trend")
 
 
 def copy_reference(value):
@@ -150,7 +162,7 @@ def entry(row: rx.Var[Entry]):
                                     el.span(row.period, class_name="mobile-period"),
                                     el.span(row.transaction, class_name="transaction-id")),
                             type="button", class_name="group-button",
-                            custom_attrs={"aria-expanded": opened, "aria-controls": rx.cond(opened, panel_id, "")},
+                            custom_attrs={"aria-expanded": opened, "aria-controls": rx.cond(opened, panel_id, None)},
                             on_click=E.toggle_record(row.transaction)), scope="row"),
             el.td(row.period), el.td(row.party), el.td(row.description), el.td(invoice),
             el.td(row.currency, " ", row.original), el.td(el.b(row.value)),
@@ -193,7 +205,7 @@ def record_controls():
         return el.label(el.span(label),
                         el.input(type=kind, value=getattr(E.query, field),
                                  on_change=lambda value: E.filter_records(field, value),
-                                 placeholder="Invoice, name, GL, description…" if kind == "search" else "Any"),
+                                 placeholder="Invoice, party, GL, text…" if kind == "search" else "Any"),
                         class_name="field")
 
     def select(label, field, *choices):
@@ -205,7 +217,8 @@ def record_controls():
                   select("Period", "month", rx.foreach(E.detail.months, lambda m: el.option(m.label, value=m.label))),
                   select("Currency", "currency", *[el.option(c, value=c) for c in FX]),
                   text_input("Min CHF", "minimum"), text_input("Max CHF", "maximum"),
-                  el.button("Clear selection", type="button", on_click=E.clear_records, class_name="quiet-button"),
+                  rx.cond(E.detail.filtered, el.button("Clear selection", type="button", on_click=E.clear_records,
+                                                       class_name="quiet-button")),
                   class_name="record-controls")
 
 
@@ -223,8 +236,7 @@ def record_list():
                el.button("Export CSV", type="button", on_click=E.download, class_name="export",
                          disabled=(detail.count == 0) | (detail.total == "—")), class_name="section-heading"),
         record_controls(),
-        el.div(el.p(rx.cond(committed, "Month-end balances · no invoices.",
-                            "Select a transaction for details. Demo PDF links open a blank tab.")),
+        el.div(el.p(rx.cond(committed, "Month-end balances · no invoices.", "Demo PDF links open a blank tab.")),
                el.strong(detail.count, " records · CHF ", detail.total, role="status"), class_name="record-summary"),
         rx.cond(detail.error != "", el.p(detail.error, role="alert"),
                 rx.cond(detail.count == 0,
@@ -312,12 +324,12 @@ def plan_detail():
                    el.h2("CHF ", E.detail.total, class_name="explorer-total"),
                    el.p(rx.cond((E.metric == "variance") | (E.metric == "ytd"),
                                 "Actual less budget to date · " + total.variance_note,
-                                "Annual plan less actual spending and outstanding commitments.")),
+                                total.explanation)),
                    el.div(stack(total), el.div(el.span(el.i(class_name="used"), "Actual"),
                           el.span(el.i(class_name="reserved"), "Committed"), el.span("│ Annual plan"),
                           class_name="plan-values"), class_name="plan-summary")),
             el.dl(*[line(k) for k in ("budget", "actual", "remaining", "committed", "available", "ytd", "variance")]),
-            class_name="reconciliation"), class_name="surface"),
+            class_name="reconciliation"), class_name="surface", id="charts", tab_index=-1),
         comparison(),
         el.section(el.h2("Allocation details · CHF"),
                    el.div(el.table(el.thead(el.tr(*[el.th(h, scope="col") for h in
@@ -326,26 +338,27 @@ def plan_detail():
                                    el.tbody(rx.foreach(board.rows, plan_row))),
                           class_name="table-scroll", tab_index=0, role="region",
                           custom_attrs={"aria-label": "Annual allocations in CHF"}),
-                   class_name="surface entry-list"),
+                   class_name="surface entry-list", id="records", tab_index=-1),
         class_name="explorer",
     )
 
 
 def detail_filters():
-    def selector(label, key, current, choices, placeholder):
+    def selector(label, key, current, choices):
         return el.label(el.span(label),
-                        el.select(el.option(placeholder, value=""),
+                        el.select(el.option("All", value=""),
                                   rx.foreach(choices, lambda value: el.option(value, value=value)),
                                   value=current, on_change=lambda value: E.narrow(key, value)),
                         class_name="field")
 
     s = E.selection
     return el.section(
-        selector("Department", "department", s.department, s.departments, "All departments"),
-        selector("Cost centre", "centre", s.centre, s.centres, "All cost centres"),
-        selector("Category", "category", s.category, s.categories, "All categories"),
-        selector("Account", "account", s.account, s.accounts, "All accounts"),
+        selector("Department", "department", s.department, s.departments),
+        selector("Cost centre", "centre", s.centre, s.centres),
+        selector("Category", "category", s.category, s.categories),
+        selector("Account", "account", s.account, s.accounts),
         el.button("Clear filters", type="button", on_click=E.clear_scope, class_name="quiet-button"),
+        active_filters(),
         class_name="detail-filters", custom_attrs={"aria-label": "Expense filters"},
     )
 
@@ -367,22 +380,25 @@ def active_filters():
 def explorer():
     detail = E.detail
     committed = E.metric == "committed"
+    plan = (E.metric != "actual") & ~committed
     return el.div(
-        el.header(el.div(el.a("← Expense overview", href="/"), el.span("Synthetic data", class_name="sample-label"),
+        el.header(el.div(el.a("← Expense overview", href=E.overview_url),
+                         el.nav(el.a(rx.cond(plan, "Summary", "Charts"), href="#charts"),
+                                el.a("Compare", href="#comparison"),
+                                el.a(rx.cond(plan, "Allocations", "Records"), href="#records"),
+                                custom_attrs={"aria-label": "Expense sections"}),
+                         el.span("Synthetic data", class_name="sample-label"),
                          class_name="topline-inner"), class_name="topline"),
         el.main(rx.cond(detail, rx.cond(detail.plan, plan_detail(),
             el.div(
                 el.div(el.div(el.h1(detail.label), el.p(detail.scope)),
                        switch("Actual cost", "Committed cost", committed, E.select_cost), class_name="page-heading"),
-                detail_filters(), active_filters(),
+                detail_filters(),
                 el.section(
-                    el.div(el.div(el.p(rx.cond(committed, "Open at month end",
-                                               rx.cond(E.query.month != "", "Actual for selected month",
-                                                       "Actual year to date"))),
+                    el.div(el.div(el.p(E.cost_label),
                                   el.h2("CHF ", detail.total, class_name="explorer-total"),
-                                  rx.cond(detail.total != detail.context_total,
-                                          el.p("Selection · ", rx.cond(committed, "At close", "Full YTD"),
-                                               " CHF ", detail.context_total)), custom_attrs={"aria-live": "polite"}),
+                                  rx.cond(detail.filtered, el.p(E.context_label, detail.context_total)),
+                                  custom_attrs={"aria-live": "polite"}),
                            el.p(rx.cond(detail.error != "", detail.error,
                                         rx.cond(detail.total == "—", "Incomplete snapshot",
                                                 "Select a value to filter. Select it again to undo."))),

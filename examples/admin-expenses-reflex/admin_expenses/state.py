@@ -73,6 +73,34 @@ class DashboardState(rx.State):
     group: str = "Category"
     selected: str = ""
     show_budget: bool = True
+    ready: bool = False
+
+    @rx.event
+    def restore(self):
+        q = self.router.url.query_parameters
+        self.reset_filters()
+        self.change_period(q.get("period", ""))
+        self.change_department(q.get("department", ""))
+        self.change_centre(q.get("centre", ""))
+        self.change_basis(q.get("basis", ""))
+        self.change_group(q.get("group", ""))
+        self.show_budget = q.get("chart") != "spending"
+        if q.get("selected"):
+            self.toggle_detail(q["selected"])
+        self.ready = True
+
+    @rx.var
+    def permalink(self) -> str:
+        if not self.ready:
+            return ""
+        values = {"period": self.period, "department": self.department, "centre": self.centre,
+                  "basis": self.basis, "group": self.group, "selected": self.selected,
+                  "chart": "" if self.show_budget else "spending"}
+        return "/?" + urlencode({k: v for k, v in values.items() if v})
+
+    @rx.var
+    def filter_summary(self) -> str:
+        return " / ".join(filter(None, (self.department, self.centre, self.basis)))
 
     @rx.event
     def select_budget(self, enabled: bool):
@@ -242,6 +270,27 @@ class ExplorerState(rx.State):
     def metric(self) -> str:
         return self.current.get("metric", "actual")
 
+    @rx.var
+    def overview_url(self) -> str:
+        values = {k: self.current.get(k) for k in ("period", "basis", "group", "department", "centre")}
+        return "/?" + urlencode({k: v for k, v in values.items() if v})
+
+    @rx.var
+    def cost_label(self) -> str:
+        period = self.query.month or self.current.get("period")
+        if period not in PERIODS:
+            return "Selection"
+        if self.metric == "committed":
+            return "Open at " + month_name(period) + " close"
+        return "Actual · " + month_name(period) if self.query.month else "Actual year to date"
+
+    @rx.var
+    def context_label(self) -> str:
+        period = self.current.get("period")
+        if period not in PERIODS:
+            return ""
+        return (month_name(period) + " close" if self.metric == "committed" else "Full YTD") + " · CHF "
+
     def _navigate(self, **changes):
         q = self.current
         options = {"period": q["period"], "basis": q["basis"], "group": q["group"], "metric": self.metric}
@@ -301,8 +350,9 @@ class ExplorerState(rx.State):
     def _scope(self):
         q = self.current
         s = self.selection
-        group = "Account" if s.account else "Category" if s.category else "Cost centre" if s.centre else q["group"]
-        return Filters(q["period"], s.department, s.centre, q["basis"], group), s.account or s.category or s.centre
+        group = "Account" if s.account else "Category" if s.category else q["group"]
+        item = s.account or s.category or (s.centre if group == "Cost centre" else "")
+        return Filters(q["period"], s.department, s.centre, q["basis"], group), item
 
     @rx.event
     def download(self):

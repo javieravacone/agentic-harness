@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import asdict, dataclass, replace
+from datetime import date
 from urllib.parse import quote, urlencode
 
 from .report import GROUPS, Filters, figures, monthly_figures, scoped_rows, split
@@ -74,6 +75,7 @@ class Allocation:
     variance: str
     variance_note: str
     over: bool
+    explanation: str = ""
     selected: str = ""
     portion: str = ""
     selection_link: str = ""
@@ -117,11 +119,22 @@ def allocation(row, plan, filters, item, scale=None, limit=0):
     free = None if before is None or row.committed is None else before - row.committed
     used = row.actual + (row.committed or 0)
     span = max(plan or 0, used) if scale is None else scale
-    links = {k: destination(filters, item, k) for k in MEASURES}
+    # All measures share one encoded scope. Only their fixed metric names differ.
+    prefix = destination(filters, item, "")
+    links = {k: prefix + k for k in MEASURES}
+    if free is None:
+        explanation = "The annual plan or closing balance is incomplete."
+    elif before < 0:
+        explanation = f"Actual spending alone exceeds the annual plan by CHF {amount(-before)}."
+    elif free < 0:
+        explanation = f"Open commitments exceed the remaining CHF {amount(before)} by CHF {amount(-free)}."
+    else:
+        explanation = "Annual plan less actual spending and outstanding commitments."
     return Allocation(row.label, links, amount(plan), amount(row.actual), amount(row.committed), amount(free),
                       free is not None and free < 0, share(row.actual, span), share(used, span),
                       share(plan, span), share(abs(free or 0), limit), amount(before), amount(row.budget),
-                      ("+" if row.variance > 0 else "") + amount(row.variance), variance_note(row), row.variance > 0)
+                      ("+" if row.variance > 0 else "") + amount(row.variance), variance_note(row), row.variance > 0,
+                      explanation)
 
 
 def budget_board(lines, filters: Filters, item=""):
@@ -195,13 +208,17 @@ class Mark:
 @dataclass
 class MonthMark(Mark):
     budget: str
-    budget_size: str
+    note: str
 
 
 @dataclass
-class CurrencyMark(Mark):
-    original: str
+class RankMark(Mark):
     percentage: str
+
+
+@dataclass
+class CurrencyMark(RankMark):
+    original: str
 
 
 @dataclass
@@ -260,8 +277,8 @@ class Exploration:
     label: str
     scope: str
     total: str
-    accounts: list[Mark]
-    parties: list[Mark]
+    accounts: list[RankMark]
+    parties: list[RankMark]
     currencies: list[CurrencyMark]
     months: list[MonthMark]
     path: str
@@ -297,7 +314,8 @@ def trend_points(months, matching, committed, query):
     paths = [[], []]
     points = []
     for index, (label, value, plan) in enumerate(series):
-        points.append(MonthMark(label, amount(value), share(value, peak), amount(plan), share(plan, peak)))
+        note = f"{value / plan:.1%} of plan" if plan and value is not None else ""
+        points.append(MonthMark(label, amount(value), share(value, peak), amount(plan), note))
         for axis, number in enumerate((value, plan)):
             if number is not None:
                 x = (index + .5) * 300 / len(series)
@@ -336,7 +354,8 @@ def explore(lines, filters, item, metric="actual", largest_first=False, *, query
     _, relevant = scoped_rows(lines, filters, item)
     if not relevant:
         return None
-    scope = " · ".join(filter(None, (filters.department, filters.centre, filters.period, filters.basis)))
+    close = date.fromisoformat(filters.period + "-01").strftime("%B %Y")
+    scope = " · ".join(filter(None, (filters.department, filters.centre, close, filters.basis)))
     divisions = compare_units(relevant, filters, item)
     if metric not in ("actual", "committed"):
         board = budget_board(lines, filters, item)
@@ -372,10 +391,11 @@ def explore(lines, filters, item, metric="actual", largest_first=False, *, query
         if total is None:
             return []
         largest = max(group.values(), default=0)
-        return [Mark(k, amount(v), share(v, largest)) for k, v in sorted(group.items(), key=lambda x: -x[1])]
+        return [RankMark(k, amount(v), share(v, largest), f"{v / total:.1%}" if total else "—")
+                for k, v in sorted(group.items(), key=lambda x: -x[1])]
 
-    split = [CurrencyMark(mark.label, mark.value, share(currencies[mark.label], total), money(originals[mark.label]),
-                          f"{currencies[mark.label] / total:.1%}" if total else "—")
+    split = [CurrencyMark(mark.label, mark.value, share(currencies[mark.label], total), mark.percentage,
+                          money(originals[mark.label]))
              for mark in ranks(currencies)]
     count = len(entries)
     pages = max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE) if paginated else 1
