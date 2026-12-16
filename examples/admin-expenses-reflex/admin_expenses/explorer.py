@@ -1,6 +1,6 @@
 import reflex as rx
 
-from .analysis import METRICS, Allocation, CurrencyMark, Entry, Mark
+from .analysis import MEASURES, METRICS, Allocation, CurrencyMark, Division, Entry, Mark
 from .state import DashboardState as S, ExplorerState as E
 
 el = rx.el
@@ -29,14 +29,18 @@ def stack(row):
 
 
 def allocation(row: rx.Var[Allocation]):
-    return new_window(
-        row.href,
-        el.strong(row.label, el.span(" ↗", custom_attrs={"aria-hidden": "true"})),
+    return el.div(
+        new_window(row.links["actual"], el.strong(row.label, el.span(" ↗", custom_attrs={"aria-hidden": "true"})),
+                   title="Open actual costs in a new tab"),
         el.div(stack(row),
-               el.small(row.actual, " actual · ", row.committed, " open · ", row.budget, " plan")),
-        el.div(el.div(el.i(style={"width": row.balance_width}), class_name="balance-track"),
-               el.b(row.available), class_name=rx.cond(row.shortfall, "balance deficit", "balance")),
-        class_name="allocation", title="Open expense in a new tab",
+               el.small(new_window(row.links["actual"], row.actual, " actual"), " · ",
+                        new_window(row.links["committed"], row.committed, " open"), " · ",
+                        new_window(row.links["budget"], row.budget, " plan"))),
+        new_window(row.links["available"],
+                   el.div(el.i(style={"width": row.balance_width}), class_name="balance-track"),
+                   el.b(row.available, rx.cond(row.shortfall, el.small("Shortfall"))),
+                   title="Reconcile available budget", class_name=rx.cond(row.shortfall, "balance deficit", "balance")),
+        class_name="allocation",
     )
 
 
@@ -134,27 +138,75 @@ def records_table():
         class_name="table-scroll", tab_index=0, role="region", custom_attrs={"aria-label": "Expense records"})
 
 
+def amount_link(row, key):
+    return new_window(row.links[key], getattr(row, key), title="Open " + MEASURES[key].lower(),
+                      custom_attrs={"aria-label": row.label + " · " + MEASURES[key] + " · CHF " + getattr(row, key)})
+
+
 def plan_row(row: rx.Var[Allocation]):
-    return el.tr(el.th(new_window(row.href, row.label, " ↗"), scope="row"), el.td(row.budget),
-                 el.td(row.actual), el.td(row.committed),
-                 el.td(el.b(row.available), class_name=rx.cond(row.shortfall, "over", "")))
+    return el.tr(el.th(new_window(row.links[E.metric], row.label, " ↗"), scope="row"),
+                 *[el.td(amount_link(row, key)) for key in ("budget", "ytd", "actual")],
+                 el.td(amount_link(row, "variance"), el.small(row.variance_note, class_name="variance-note"),
+                       class_name=rx.cond(row.over, "over", "")),
+                 el.td(amount_link(row, "committed")),
+                 el.td(amount_link(row, "available"), class_name=rx.cond(row.shortfall, "over", "")))
+
+
+def unit_row(row, heading, css):
+    return el.div(heading, amount_link(row, "budget"),
+                  el.div(el.i(style={"width": row.actual_width}), amount_link(row, "actual"), class_name="unit-actual"),
+                  amount_link(row, "committed"),
+                  el.b(amount_link(row, "available"), class_name=rx.cond(row.shortfall, "over", "")),
+                  class_name="unit-grid " + css)
+
+
+def centre_row(row: rx.Var[Allocation]):
+    return unit_row(row, el.span(row.label), "centre-row")
+
+
+def division(group: rx.Var[Division]):
+    return el.details(el.summary(unit_row(group.total, el.strong(group.total.label), "department-row")),
+                      rx.foreach(group.centres, centre_row))
+
+
+def comparison():
+    return el.section(
+        el.h2("Departments and cost centres"),
+        el.p("Fiscal year through the selected close · CHF. Expand a department to compare centres."),
+        el.div(el.div(*[el.span(name) for name in ("Department", "Annual plan", "Actual", "Committed", "Available")],
+                      class_name="unit-grid unit-head"), rx.foreach(E.detail.divisions, division),
+               class_name="table-scroll", role="region", tab_index=0,
+               custom_attrs={"aria-label": "Compare departments and cost centres"}),
+        class_name="surface unit-comparison", id="comparison",
+    )
 
 
 def plan_detail():
     board = E.detail.plan
+    total = board.total
+
+    def line(key):
+        return el.div(el.dt(MEASURES[key]), el.dd(amount_link(total, key)),
+                      class_name=rx.cond(E.metric == key, "current-measure", ""))
+
     return el.div(
-        el.div(el.h1(E.detail.label), el.p(E.detail.scope), class_name="page-heading"),
-        el.section(el.h2("CHF ", E.detail.total, class_name="explorer-total"),
-                   el.p(rx.cond(E.metric == "budget", "Full-year allocations with the selected budget basis.",
-                                "Annual budget less year-to-date actual cost and open commitments.")),
-                   el.div(stack(board.total),
-                          el.div(el.span(el.i(class_name="used"), "Actual · ", board.total.actual),
-                                 el.span(el.i(class_name="reserved"), "Committed · ", board.total.committed),
-                                 el.span("Available · ", board.total.available),
-                                 el.span("Annual budget · ", board.total.budget), class_name="plan-values"),
-                          class_name="plan-summary"),
+        el.div(el.div(el.h1(E.detail.label), el.p(E.detail.scope)), class_name="page-heading"),
+        el.section(el.div(
+            el.div(el.p(rx.Var.create(MEASURES)[E.metric]),
+                   el.h2("CHF ", E.detail.total, class_name="explorer-total"),
+                   el.p(rx.cond((E.metric == "variance") | (E.metric == "ytd"),
+                                "Actual less budget to date · " + total.variance_note,
+                                "Annual plan less actual spending and outstanding commitments.")),
+                   el.div(stack(total), el.div(el.span(el.i(class_name="used"), "Actual"),
+                          el.span(el.i(class_name="reserved"), "Committed"), el.span("│ Annual plan"),
+                          class_name="plan-values"), class_name="plan-summary")),
+            el.dl(*[line(k) for k in ("budget", "actual", "remaining", "committed", "available", "ytd", "variance")]),
+            class_name="reconciliation"), class_name="surface"),
+        comparison(),
+        el.section(el.h2("Allocation details · CHF"),
                    el.div(el.table(el.thead(el.tr(*[el.th(h, scope="col") for h in
-                                                    ("Expense", "Annual budget", "Actual", "Committed", "Available")])),
+                                                    ("Expense", "Annual plan", "Budget YTD", "Actual", "Variance",
+                                                     "Committed", "Available")])),
                                    el.tbody(rx.foreach(board.rows, plan_row))),
                           class_name="table-scroll", tab_index=0, role="region",
                           custom_attrs={"aria-label": "Annual allocations in CHF"}),
@@ -188,7 +240,7 @@ def explorer():
     return el.div(
         el.header(el.div(el.a("← Expense overview", href="/"), el.span("Synthetic data", class_name="sample-label"),
                          class_name="topline-inner"), class_name="topline"),
-        el.main(rx.cond(detail, rx.cond((E.metric == "budget") | (E.metric == "available"), plan_detail(),
+        el.main(rx.cond(detail, rx.cond(detail.plan, plan_detail(),
             el.div(
                 el.div(el.div(el.h1(detail.label), el.p(detail.scope)),
                        switch("Actual cost", "Committed cost", committed, E.select_cost), class_name="page-heading"),
@@ -212,6 +264,7 @@ def explorer():
                                              class_name="rank-group currency-group"), class_name="rank-groups"),
                            class_name="explorer-charts", key=E.metric),
                     class_name="surface explorer-chart"),
+                comparison(),
                 el.section(el.div(el.h2(rx.cond(committed, "Open balances", "Expense records")),
                                   el.label("Sort by", el.select(el.option("Latest first"), el.option("Highest amount"),
                                                                value=E.ordering, on_change=E.change_order),

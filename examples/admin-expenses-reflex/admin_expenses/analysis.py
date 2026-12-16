@@ -2,16 +2,20 @@
 
 from collections import defaultdict
 from dataclasses import asdict, dataclass, replace
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
-from .report import GROUPS, Filters, build_report
+from .report import GROUPS, Filters, figures, monthly_figures, scoped_rows, split
 
 
-# Demo annual allocations are independent of the monthly YTD budget.
+# An account's plan belongs to a specific centre, not every centre booking to it.
 PLANS = {
-    "2025/26": {"62010": 18000},
-    "2026/27": {"62010": 68000, "62011": 5800, "62012": 3500, "62020": 86000, "62025": 35000,
-                "63100": 304200, "65400": 146500, "66200": 72000},
+    "2025/26": {"62010": {"Platforms": 18000}},
+    "2026/27": {
+        "62010": {"Platforms": 68000}, "62011": {"Workplace": 5800},
+        "62012": {"Procurement": 3500}, "62020": {"Applications": 86000},
+        "62025": {"Platforms": 35000}, "63100": {"Workplace": 304200},
+        "65400": {"Procurement": 146500}, "66200": {"People": 72000},
+    },
 }
 PARTIES = {
     "62010": ("Nimbus Works", "USD"), "62020": ("Orchid Labs", "EUR"),
@@ -39,6 +43,8 @@ def amount(value):
 
 METRICS = {"budget": "Annual budget", "actual": "Actual cost",
            "committed": "Committed cost", "available": "Available budget"}
+MEASURES = {**METRICS, "ytd": "Budget YTD", "variance": "Variance YTD",
+            "remaining": "Before commitments"}
 
 
 def destination(filters, label="", metric="actual"):
@@ -52,7 +58,7 @@ def share(value, scale):
 @dataclass
 class Allocation:
     label: str
-    href: str
+    links: dict[str, str]
     budget: str
     actual: str
     committed: str
@@ -62,6 +68,11 @@ class Allocation:
     used_width: str
     budget_mark: str
     balance_width: str
+    remaining: str
+    ytd: str
+    variance: str
+    variance_note: str
+    over: bool
 
 
 @dataclass
@@ -71,38 +82,79 @@ class Board:
     links: dict[str, str]
 
 
-def budget_board(lines, filters: Filters):
-    report = build_report(lines, filters)
-    original = build_report(lines, replace(filters, basis="Original"))
-    original_budgets = {r.label: r.budget for r in original.rows}
-    plans = PLANS.get(report.fiscal_year, {})
+@dataclass
+class Division:
+    total: Allocation
+    centres: list[Allocation]
+
+
+def annual_plan(rows, basis):
+    if not rows:
+        return None
+    plans = PLANS.get(rows[0].fiscal_year, {})
+    keys = {(r.account.split()[0], r.centre) for r in rows}
+    if any(code not in plans for code, _ in keys):
+        return None
+    base = sum(plans[code].get(centre, 0) for code, centre in keys)
+    return base if basis == "Original" else base + sum(r.transfers for r in rows)
+
+
+def variance_note(row):
+    if not row.variance:
+        return "On budget"
+    direction = "over budget" if row.variance > 0 else "under budget"
+    if not row.budget:
+        return "Unbudgeted" if row.actual > 0 else "Credit"
+    return f"{abs(row.variance / row.budget):.1%} {direction}"
+
+
+def allocation(row, plan, filters, item, scale=None, limit=0):
+    before = None if plan is None else plan - row.actual
+    free = None if before is None or row.committed is None else before - row.committed
+    used = row.actual + (row.committed or 0)
+    span = max(plan or 0, used) if scale is None else scale
+    links = {k: destination(filters, item, k) for k in MEASURES}
+    return Allocation(row.label, links, amount(plan), amount(row.actual), amount(row.committed), amount(free),
+                      free is not None and free < 0, share(row.actual, span), share(used, span),
+                      share(plan, span), share(abs(free or 0), limit), amount(before), amount(row.budget),
+                      ("+" if row.variance > 0 else "") + amount(row.variance), variance_note(row), row.variance > 0)
+
+
+def budget_board(lines, filters: Filters, item=""):
+    """Group once; don't rebuild the entire report for every displayed row."""
+    _, rows = scoped_rows(lines, filters, item)
+    total = allocation(figures("Total", rows, filters.period, filters.basis),
+                       annual_plan(rows, filters.basis), filters, item)
+    groups = replace(filters, group="Account") if item else filters
     values = []
-    for row in report.rows:
-        accounts = build_report(lines, filters, row.label).accounts
-        allocations = [plans.get(a.label.split()[0]) for a in accounts]
-        plan = None if None in allocations else sum(allocations) + row.budget - original_budgets[row.label]
-        values.append((row.label, plan, row.actual, row.committed))
+    scale = limit = 0
+    for label, part in split(rows, GROUPS[groups.group]).items():
+        result = figures(label, part, filters.period, filters.basis)
+        plan = annual_plan(part, filters.basis)
+        used = result.actual + (result.committed or 0)
+        scale = max(scale, used, plan or 0)
+        if plan is not None and result.committed is not None:
+            limit = max(limit, abs(plan - used))
+        values.append((result, plan, used))
+    values.sort(key=lambda r: -r[2])
+    return Board(total, [allocation(r, plan, groups, r.label, scale, limit) for r, plan, _ in values],
+                 {k: total.links[k] for k in METRICS})
 
-    def remaining(plan, actual, committed):
-        return None if plan is None or committed is None else plan - actual - committed
 
-    scale = max((max(plan or 0, actual + (committed or 0)) for _, plan, actual, committed in values), default=0)
-    limit = max((abs(remaining(*row[1:]) or 0) for row in values), default=0)
+def compare_units(rows, filters, item):
+    divisions = []
+    scale = sum(r.actual for r in rows)
 
-    def allocation(label, plan, actual, committed):
-        balance = remaining(plan, actual, committed)
-        combined = actual + (committed or 0)
-        span = max(plan or 0, combined) if label == "Total" else scale
-        return Allocation(label, destination(filters, label), amount(plan), amount(actual), amount(committed),
-                          amount(balance), balance is not None and balance < 0, share(actual, span),
-                          share(combined, span), share(plan, span), share(abs(balance or 0), limit))
+    def unit(label, part, scope):
+        return allocation(figures(label, part, scope.period, scope.basis),
+                          annual_plan(part, scope.basis), scope, item, scale)
 
-    total = report.total
-    plan = sum(r[1] for r in values) if values and all(r[1] is not None for r in values) else None
-    headline = allocation("Total", plan, total.actual if total else 0, total.committed if total else None)
-    values.sort(key=lambda r: -(r[2] + (r[3] or 0)))
-    return Board(headline, [allocation(*row) for row in values],
-                 {key: destination(filters, metric=key) for key in METRICS})
+    for department, group in sorted(split(rows, "department").items()):
+        scope = replace(filters, department=department)
+        centres = [unit(name, part, replace(scope, centre=name))
+                   for name, part in sorted(split(group, "centre").items())]
+        divisions.append(Division(unit(department, group, scope), centres))
+    return divisions
 
 
 @dataclass
@@ -159,7 +211,7 @@ def sample_records(row, committed):
     period = row.period.replace("-", "")
     ledger = f"GL-{period}-{code}"
     for index, (vendor, unit, value, description) in enumerate(parts, 1):
-        reference = f"{period}-{code}-{index}"
+        reference = f"{period}-{code}-{index}-{quote(row.centre, safe='')}"
         rate = FX[unit]
         cents = None if value is None else (value * 10000 + rate // 2) // rate
         yield value, cents, Entry(
@@ -181,35 +233,26 @@ class Exploration:
     path: str
     records: list[Entry]
     plan: Board | None
+    divisions: list[Division]
 
 
 def explore(lines, filters, item, metric="actual", largest_first=False):
-    if metric not in METRICS:
+    if metric not in MEASURES:
         return None
-    report = build_report(lines, filters, item)
-    focus = next((r for r in report.rows if r.label == item), None) if item else report.total
-    if focus is None:
+    _, relevant = scoped_rows(lines, filters, item)
+    if not relevant:
         return None
-    scope = " · ".join((filters.group, filters.department or "All departments", filters.centre or "All cost centres",
-                        filters.period, filters.basis))
-    if metric in ("budget", "available"):
-        board = budget_board(lines, filters)
-        return Exploration(METRICS[metric], scope, getattr(board.total, metric), [], [], [], [], "", [], board)
+    scope = " · ".join(filter(None, (filters.department, filters.centre, filters.period, filters.basis)))
+    divisions = compare_units(relevant, filters, item)
+    if metric not in ("actual", "committed"):
+        board = budget_board(lines, filters, item)
+        return Exploration(item or MEASURES[metric], scope, getattr(board.total, metric),
+                           [], [], [], [], "", [], board, divisions)
 
     committed = metric == "committed"
 
-    def matches(r):
-        return (r.closed and r.fiscal_year == report.fiscal_year and r.period <= filters.period
-                and (not filters.department or filters.department == r.department)
-                and (not filters.centre or filters.centre == r.centre)
-                and (not item or getattr(r, GROUPS[filters.group]) == item))
-
-    relevant = [r for r in lines if matches(r)]
-    series = []
-    for period in sorted({r.period for r in relevant}):
-        subset = relevant if committed else [r for r in relevant if r.period == period]
-        month = build_report(subset, replace(filters, period=period)).total
-        series.append((period, getattr(month, metric)))
+    focus = figures(item, relevant, filters.period, filters.basis)
+    series = [(m.label, getattr(m, metric)) for m in monthly_figures(lines, relevant, filters)]
     peak = max((v or 0 for _, v in series), default=0)
     path = []
     months = []
@@ -247,4 +290,4 @@ def explore(lines, filters, item, metric="actual", largest_first=False):
                           f"{currencies[mark.label] / total:.1%}" if total else "—")
              for mark in ranks(currencies)]
     return Exploration(item or METRICS[metric], scope, amount(total), ranks(accounts), ranks(parties), split,
-                       months, " ".join(path), [e[2] for e in entries], None)
+                       months, " ".join(path), [e[2] for e in entries], None, divisions)

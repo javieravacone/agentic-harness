@@ -60,7 +60,7 @@ def closing():
                el.div(rx.foreach(S.closing_chart, close_point), class_name="close-plot"),
                rx.cond(lead.over,
                        el.div(el.span("Largest overspend"), el.strong(lead.label, " · CHF ", lead.variance),
-                              new_window(S.expense_links[lead.label]["actual"], "View detail ↗"),
+                              new_window(S.expense_links[lead.label]["variance"], "View detail ↗"),
                               class_name="attention"),
                        el.p("No group is over budget at this close.", class_name="attention")),
                class_name="close-graph"),
@@ -113,8 +113,8 @@ def breakdown_row(row: rx.Var[DisplayRow]):
     links = S.expense_links[row.label]
 
     def cell(content, class_name="", metric="actual"):
-        return el.td(new_window(links[metric], content, tab_index=-1, class_name="expense-link",
-                                title="Open expense in a new tab"), class_name=class_name)
+        return el.td(new_window(links[metric], content, tab_index=-1 if metric == "actual" else 0,
+                                class_name="expense-link", title="Open in a new tab"), class_name=class_name)
 
     return rx.fragment(
         el.tr(
@@ -128,7 +128,9 @@ def breakdown_row(row: rx.Var[DisplayRow]):
                 scope="row",
             ),
             cell(el.span(plot(row), el.span("Open expense", class_name="sr-only")), "measure-column"),
-            cell(row.budget), cell(row.actual), cell(row.variance, rx.cond(row.over, "over", "")),
+            cell(row.budget, metric="ytd"), cell(row.actual),
+            cell(el.span(el.span(row.variance), el.small(row.note, class_name="variance-note")),
+                 rx.cond(row.over, "over", ""), "variance"),
             cell(row.committed, metric="committed"),
             class_name=rx.cond(active, "selected-row", ""),
         ),

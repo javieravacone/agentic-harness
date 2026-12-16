@@ -22,6 +22,10 @@ Open **Annual budget**, **Actual cost**, **Committed cost** or **Available budge
 
 Annual allocations and illustrative invoice data live in [analysis.py](admin_expenses/analysis.py). The revised annual plan includes transfers through the selected close. Available budget subtracts actual spending to date and the current commitment snapshot. Missing balances remain unknown.
 
+Select the **−4,300** available for **Cloud services** in June 2026. The full-year plan of CHF 79,300 less CHF 73,100 of actual costs leaves CHF 6,200 before CHF 10,500 of commitments. Expand **Operations** to see the Workplace shortfall of CHF 350 and the CHF 50 left in Procurement. Each amount links to that measure and scope. **Variance** compares actual costs with the *year-to-date* budget of CHF 63,500, not with the annual plan.
+
+The demo assigns each annual allocation to a fiscal year, account code and centre. A second centre using a known code does not inherit the first centre's allocation. An unknown account plan or an absent closing balance is shown as **—**, not silently added as zero.
+
 In **Actual cost**, expand a transaction to see its [invoice details](docs/previews/invoice.png). Each synthetic account-month is split into three demo invoices (55%, 30%, remainder). Original amounts use fixed sample rates rounded to currency cents. **By currency** groups those originals separately and shows each currency's share of the booked CHF total. Invoice PDF links open a blank tab. **Committed cost** shows only the selected close's outstanding balances, not invoices.
 
 The explorer has independent department, cost centre, category and account filters. Change the department to refresh the available centres; compatible selections stay in place. **Clear filters** keeps the selected period and budget basis. For June 2026, **Cloud services** spans Technology / Platforms (CHF 64,700) and Operations / Workplace and Procurement (CHF 5,400 and CHF 3,000). Changing the explorer does not change the overview tab.
@@ -57,6 +61,7 @@ With the example running on port 3000 and Node, Playwright and its Chromium brow
 node tests/report-nav.browser.mjs
 node tests/expense-row.browser.mjs
 node tests/explorer.browser.mjs
+node tests/investigation.browser.mjs
 ```
 
 The overview uses the [Zentra dashboard](https://dribbble.com/shots/26446179-Dashboard-for-payment-and-business-analytics) as a visual reference. Switch to **Spending trajectory** to see cumulative actual spending against the YTD budget at each close. Focus or hover a month for exact figures. Use **View detail** beside the largest overspend to open the corresponding group with the current filters intact.

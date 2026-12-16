@@ -5,7 +5,7 @@ from datetime import date
 
 import reflex as rx
 
-from .analysis import Board, Exploration, budget_board, destination, explore
+from .analysis import MEASURES, Board, Exploration, budget_board, destination, explore, variance_note
 from .report import BUDGETS, GROUPS, Figures, Filters, build_report, closed_periods
 from .sample import load_sample
 
@@ -35,6 +35,7 @@ class DisplayRow:
     show_plot: bool
     actual_width: str
     budget_mark: str
+    note: str = ""
 
 
 def display(row: Figures, scale: int = 0, monthly: bool = False) -> DisplayRow:
@@ -45,7 +46,7 @@ def display(row: Figures, scale: int = 0, monthly: bool = False) -> DisplayRow:
         month_name(row.label) if monthly else row.label,
         number(row.budget), number(row.actual), number(row.committed),
         ("+" if row.variance > 0 else "") + number(row.variance), row.variance > 0,
-        bool(scale) and min(row.actual, row.budget) >= 0, percent(row.actual), percent(row.budget),
+        bool(scale) and min(row.actual, row.budget) >= 0, percent(row.actual), percent(row.budget), variance_note(row),
     )
 
 
@@ -78,7 +79,7 @@ class DashboardState(rx.State):
     @rx.var
     def expense_links(self) -> dict[str, dict[str, str]]:
         filters = Filters(self.period, self.department, self.centre, self.basis, self.group)
-        return {row.label: {metric: destination(filters, row.label, metric) for metric in ("actual", "committed")}
+        return {row.label: {metric: destination(filters, row.label, metric) for metric in MEASURES}
                 for row in self.view.rows}
 
     @rx.var

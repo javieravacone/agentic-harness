@@ -8,6 +8,42 @@ from admin_expenses.sample import load_sample
 
 
 class ExpenseExplorerTests(unittest.TestCase):
+    def test_reconciliation_and_centre_comparison_preserve_the_clicked_scope(self):
+        lines = load_sample()
+        f = Filters("2026-06")
+        for metric, value in (("budget", "79,300"), ("ytd", "63,500"), ("variance", "+9,600"),
+                              ("remaining", "6,200"), ("available", "−4,300")):
+            view = explore(lines, f, "Cloud services", metric)
+            self.assertEqual(view.total, value)
+            self.assertEqual(view.plan.total.variance_note, "15.1% over budget")
+            self.assertEqual({r.total.label: r.total.available for r in view.divisions},
+                             {"Technology": "−4,000", "Operations": "−300"})
+            centres = {c.label: c for r in view.divisions for c in r.centres}
+            self.assertEqual(centres["Workplace"].available, "−350")
+            self.assertEqual(centres["Procurement"].available, "50")
+            q = parse_qs(urlsplit(centres["Workplace"].links["committed"]).query)
+            self.assertEqual([q[k][0] for k in ("item", "department", "centre", "metric")],
+                             ["Cloud services", "Operations", "Workplace", "committed"])
+
+    def test_plan_and_invoice_ids_do_not_repeat_across_centres(self):
+        lines = load_sample()
+        cloud = next(r for r in lines if r.period == "2026-06" and r.account.startswith("62010"))
+        extended = (*lines, replace(cloud, centre="Applications", actual=0, original=0, transfers=0, committed=0))
+        for group in GROUPS:
+            totals = budget_board(extended, Filters("2026-06", group=group)).total
+            self.assertEqual((totals.budget, totals.available), ("725,000", "457,600"))
+        records = explore(extended, Filters("2026-06"), "Cloud services").records
+        self.assertEqual(len(records), len({r.transaction for r in records}))
+        self.assertEqual(len(records), len({r.invoice for r in records}))
+
+    def test_absent_close_is_explicit_in_the_series_and_total(self):
+        lines = [r for r in load_sample() if not (r.period == "2026-06" and r.account.startswith("62010"))]
+        f = Filters("2026-06", group="Account")
+        view = explore(lines, f, "62010 Cloud hosting", "committed")
+        self.assertEqual((view.total, view.months[-1].label, view.months[-1].value), ("—", "2026-06", "—"))
+        report = build_report(lines, f, "62010 Cloud hosting")
+        self.assertEqual((report.months[-1].label, report.months[-1].committed), ("2026-06", None))
+
     def test_invoice_currencies_reconcile_with_the_filtered_chf_total(self):
         lines = load_sample()
         scope = Filters("2026-06", "Technology", "Platforms")
