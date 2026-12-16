@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, replace
 from urllib.parse import quote, urlencode
 
 from .report import GROUPS, Filters, figures, monthly_figures, scoped_rows, split
+from .records import PAGE_SIZE, RecordQuery, records_csv, select_records, sort_records
 
 
 # An account's plan belongs to a specific centre, not every centre booking to it.
@@ -73,6 +74,9 @@ class Allocation:
     variance: str
     variance_note: str
     over: bool
+    selected: str = ""
+    portion: str = ""
+    selection_link: str = ""
 
 
 @dataclass
@@ -157,11 +161,41 @@ def compare_units(rows, filters, item):
     return divisions
 
 
+def selected_units(divisions, entries, metric, query, total):
+    """A currency, party or invoice selection has no annual allocation of its own."""
+    amounts = defaultdict(int)
+    for value, _, record in entries:
+        amounts[record.department, ""] += value or 0
+        amounts[record.department, record.centre] += value or 0
+    options = {k: v for k, v in asdict(query).items() if v and k != "page"}
+
+    def selected(row, key):
+        value = amounts[key]
+        return replace(row, selected=amount(value), actual_width=share(value, total),
+                       portion=f"{value / total:.1%}" if total else "—",
+                       selection_link=row.links[metric] + "&" + urlencode(options))
+
+    result = []
+    for division in divisions:
+        name = division.total.label
+        if (name, "") in amounts:
+            result.append(Division(selected(division.total, (name, "")),
+                                   [selected(c, (name, c.label)) for c in division.centres
+                                    if (name, c.label) in amounts]))
+    return result
+
+
 @dataclass
 class Mark:
     label: str
     value: str
     size: str
+
+
+@dataclass
+class MonthMark(Mark):
+    budget: str
+    budget_size: str
 
 
 @dataclass
@@ -229,14 +263,74 @@ class Exploration:
     accounts: list[Mark]
     parties: list[Mark]
     currencies: list[CurrencyMark]
-    months: list[Mark]
+    months: list[MonthMark]
     path: str
     records: list[Entry]
     plan: Board | None
     divisions: list[Division]
+    context_total: str = ""
+    count: int = 0
+    page: int = 1
+    pages: int = 1
+    error: str = ""
+    budget_path: str = ""
+    filtered: bool = False
 
 
-def explore(lines, filters, item, metric="actual", largest_first=False):
+def trend_points(months, matching, committed, query):
+    """Keep the series in context when a single month is selected."""
+    series = []
+    actual = budget = 0
+    for m in months:
+        if committed:
+            value = None if m.committed is None else matching[m.label]
+            series.append((m.label, value, None))
+            continue
+        if query.trend == "monthly":
+            actual = budget = 0
+        actual += matching[m.label]
+        budget += m.budget
+        # An invoice search or a currency slice has no assigned budget.
+        series.append((m.label, actual, None if query.filtered else budget))
+
+    peak = max((max(v or 0, b or 0) for _, v, b in series), default=0)
+    paths = [[], []]
+    points = []
+    for index, (label, value, plan) in enumerate(series):
+        points.append(MonthMark(label, amount(value), share(value, peak), amount(plan), share(plan, peak)))
+        for axis, number in enumerate((value, plan)):
+            if number is not None:
+                x = (index + .5) * 300 / len(series)
+                y = 96 - 90 * number / (peak or 1)
+                connected = index and series[index - 1][axis + 1] is not None
+                paths[axis].append(f"{'L' if connected else 'M'}{x:.2f} {y:.2f}")
+    return points, " ".join(paths[0]), " ".join(paths[1])
+
+
+def matching_records(relevant, filters, committed, query):
+    selected = query.month or (filters.period if committed else "")
+    matching = defaultdict(int)
+    entries = []
+    for value, cents, record in select_records(relevant, committed, query, sample_records):
+        matching[record.period] += value or 0
+        if not selected or record.period == selected:
+            entries.append((value, cents, record))
+    sort_records(entries, query.order)
+    return matching, entries
+
+
+def export_records(lines, filters, item, metric, query):
+    _, rows = scoped_rows(lines, filters, item)
+    if metric == "committed":
+        period = query.month or filters.period
+        snapshot = figures(item, [r for r in rows if r.period <= period], period, filters.basis)
+        if snapshot.committed is None:
+            return ""
+    _, entries = matching_records(rows, filters, metric == "committed", query)
+    return records_csv(entries)
+
+
+def explore(lines, filters, item, metric="actual", largest_first=False, *, query=None):
     if metric not in MEASURES:
         return None
     _, relevant = scoped_rows(lines, filters, item)
@@ -250,35 +344,29 @@ def explore(lines, filters, item, metric="actual", largest_first=False):
                            [], [], [], [], "", [], board, divisions)
 
     committed = metric == "committed"
-
+    paginated = query is not None
+    query = query or RecordQuery(order="-value" if largest_first else "-period")
     focus = figures(item, relevant, filters.period, filters.basis)
-    series = [(m.label, getattr(m, metric)) for m in monthly_figures(lines, relevant, filters)]
-    peak = max((v or 0 for _, v in series), default=0)
-    path = []
-    months = []
-    connected = False
-    for index, (period, value) in enumerate(series):
-        months.append(Mark(period, amount(value), share(value, peak)))
-        if value is not None:
-            x = (index + .5) * 300 / len(series)
-            y = 96 - 90 * value / (peak or 1)
-            path.append(f"{'L' if connected else 'M'}{x:.2f} {y:.2f}")
-        connected = value is not None
+    series = monthly_figures(lines, relevant, filters)
+    matching, entries = matching_records(relevant, filters, committed, query)
+    months, path, budget_path = trend_points(series, matching, committed, query)
+    selected = next((m for m in series if m.label == (query.month or filters.period)), None)
+    unknown = committed and (selected is None or selected.committed is None)
+    error = query.bounds()[2]
+    if query.month and selected is None:
+        error = "No data for this period."
+    total = None if unknown or error else sum(value for value, _, _ in entries)
+    filtered = bool(query.month or query.filtered)
+    if filtered:
+        divisions = selected_units(divisions, entries, metric, query, total) if total is not None else []
 
     accounts, parties, currencies, originals = (defaultdict(int) for _ in range(4))
-    entries = []
-    for r in relevant:
-        if committed and r.period != filters.period:
-            continue
-        for value, cents, record in sample_records(r, committed):
-            if value is not None:
-                accounts[r.account] += value
-                parties[record.party] += value
-                currencies[record.currency] += value
-                originals[record.currency] += cents
-            entries.append((r.period, value, record))
-    entries.sort(key=lambda e: ((e[1] or 0), e[0]) if largest_first else (e[0], e[1] or 0), reverse=True)
-    total = getattr(focus, metric)
+    for value, cents, record in entries:
+        if value is not None:
+            accounts[record.account] += value
+            parties[record.party] += value
+            currencies[record.currency] += value
+            originals[record.currency] += cents
 
     def ranks(group):
         if total is None:
@@ -289,5 +377,11 @@ def explore(lines, filters, item, metric="actual", largest_first=False):
     split = [CurrencyMark(mark.label, mark.value, share(currencies[mark.label], total), money(originals[mark.label]),
                           f"{currencies[mark.label] / total:.1%}" if total else "—")
              for mark in ranks(currencies)]
+    count = len(entries)
+    pages = max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE) if paginated else 1
+    page = min(pages, max(query.page, 1))
+    if paginated:
+        entries = entries[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]
     return Exploration(item or METRICS[metric], scope, amount(total), ranks(accounts), ranks(parties), split,
-                       months, " ".join(path), [e[2] for e in entries], None, divisions)
+                       months, path, [e[2] for e in entries], None, divisions, amount(getattr(focus, metric)),
+                       count, page, pages, error, budget_path, filtered)
