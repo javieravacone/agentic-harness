@@ -23,6 +23,8 @@ Prompts that use the same skill are listed in the order you run them.
 | [`audit-harness-memory`](audit-harness-memory.prompt.md) | Audit the harness and wire private capture into the existing orchestrator | Local evidence and approved internal journal | Draft | 2026-11-27 |
 | [`feature-pr-retrospective`](feature-pr-retrospective.prompt.md) | Reconstruct an issue and PR from UI to data, producing traceable findings without edits | Authorized internal issue, revision history and review threads | Draft | 2026-11-27 |
 | [`weekly-harness-improvement`](weekly-harness-improvement.prompt.md) | Rank observed failures and prepare a measured, reviewable improvement batch | Private failure journal; manual weekly invocation | Draft | 2026-11-27 |
+| [`recreate-expense-dashboard`](recreate-expense-dashboard.prompt.md) | Recreate the administrative expenses report from visual specifications, wireframes and sample figures | Standalone offline prompt; routes the seven [dashboard skills](../skills/web-dashboards.md) by stage | Draft | 2026-12-17 |
+| [`polish-dashboard`](polish-dashboard.prompt.md) | Fix spacing, edge padding, typography, alignment and corner radii on a dashboard that already works | Standalone offline prompt; use only the matching [dashboard skills](../skills/web-dashboards.md) on the existing UI. No rebuild needed. | Draft | 2026-12-17 |
 
 Status values: `Draft` (not yet used on real work), `In use`, `Retired` (keep the file, say why).
 
