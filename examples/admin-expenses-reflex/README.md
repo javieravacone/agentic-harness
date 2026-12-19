@@ -2,6 +2,8 @@
 
 A local Reflex dashboard for comparing fiscal year-to-date spending with budget. It opens on the latest closed sample period. Choose a category, cost centre or account to see the monthly figures behind it. All data is synthetic; there is no database connection.
 
+[Development token usage and estimated API cost](docs/token-usage.md) covers the work to build this example, not the expenses it displays.
+
 ## Run it
 
 From this directory, with Python 3.12:
