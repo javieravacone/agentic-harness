@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 import reflex as rx
 
 from .analysis import MEASURES, Board, Exploration, budget_board, destination, explore, export_records, variance_note
+from .history import Trend, TrendRow, build_trend
 from .records import HEADERS, RecordQuery
 from .report import BUDGETS, GROUPS, Figures, Filters, build_report, closed_periods
 from .sample import load_sample
@@ -187,6 +188,57 @@ class DashboardState(rx.State):
     def reset_filters(self):
         self.period, self.department, self.centre = LATEST, "", ""
         self.basis, self.group, self.selected = BUDGETS[0], "Category", ""
+
+    # The history route reuses the report filters in its own tab. Do not build
+    # a matrix when the user is working in the overview.
+    trend_mode: str = ""
+    trend_start: str = ""
+
+    @rx.event
+    def open_history(self):
+        self.restore()
+        query = self.router.url.query_parameters
+        self.trend_start = query.get("from", "")
+        self.change_trend_mode(query.get("mode", "monthly"))
+
+    @rx.var
+    def earlier_months(self) -> list[dict[str, str]]:
+        return [{"value": p, "label": month_name(p)} for p in reversed(PERIODS) if p < self.period]
+
+    @rx.var
+    def compare_from(self) -> str:
+        if self.trend_start in PERIODS and self.trend_start < self.period:
+            return self.trend_start
+        return self.earlier_months[0]["value"] if self.earlier_months else ""
+
+    @rx.event
+    def change_trend_start(self, period: str):
+        if period in PERIODS and period < self.period:
+            self.trend_start = period
+
+    @rx.event
+    def change_trend_mode(self, mode: str):
+        if mode == "compare" and self.compare_from:
+            self.trend_mode = "compare"
+        else:
+            self.trend_mode = "cumulative" if mode == "cumulative" else "monthly"
+
+    @rx.var
+    def history_url(self) -> str:
+        if not self.trend_mode:
+            return ""
+        params = {"mode": self.trend_mode}
+        if self.trend_mode == "compare":
+            params["from"] = self.compare_from
+        return "/history" + self.permalink + "&" + urlencode(params)
+
+    @rx.var
+    def trend(self) -> Trend:
+        if not self.trend_mode:
+            return Trend([], [], TrendRow("Total", []))
+        scope = Filters(self.period, self.department, self.centre, self.basis)
+        return build_trend(SAMPLE, scope, cumulative=self.trend_mode == "cumulative",
+                           compare_from=self.compare_from if self.trend_mode == "compare" else "")
 
 
 @dataclass

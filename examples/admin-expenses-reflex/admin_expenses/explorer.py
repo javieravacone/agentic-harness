@@ -40,7 +40,7 @@ def stack(row):
 
 def allocation(row: rx.Var[Allocation]):
     return el.div(
-        new_window(row.links["actual"], el.strong(row.label, el.span(" ↗", custom_attrs={"aria-hidden": "true"})),
+        new_window(row.links["actual"], el.strong(row.label),
                    title="Open actual costs in a new tab"),
         el.div(stack(row),
                el.small(new_window(row.links["actual"], row.actual, " actual"), " · ",
@@ -56,7 +56,7 @@ def allocation(row: rx.Var[Allocation]):
 
 def headlines():
     return el.div(*[
-        new_window(S.board.links[key], el.span(label, el.i("↗", custom_attrs={"aria-hidden": "true"})),
+        new_window(S.board.links[key], el.span(label),
                    el.strong(getattr(S.board.total, key), key=getattr(S.board.total, key)),
                    el.small(note), class_name="reading " + key,
                    title="Open " + label.lower() + " in a new tab")
@@ -73,8 +73,8 @@ def budget():
                                      "Open", el.i(class_name="plan-key"), "Annual budget"),
                el.b("Available CHF"), class_name="allocation-head"),
         rx.foreach(S.board.rows, allocation),
-        el.p("Select an expense to open its analysis in a new tab. Negative availability means the plan is exceeded.",
-             class_name="finding"), class_name="budget-board surface",
+        el.p("Negative availability means the plan is exceeded.", class_name="finding"),
+        class_name="budget-board surface",
     )
 
 

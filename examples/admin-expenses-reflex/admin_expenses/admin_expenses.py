@@ -1,6 +1,7 @@
 import reflex as rx
 
 from .explorer import budget, explorer, headlines, new_window, switch
+from .history_view import history_page
 from .report import BUDGETS, GROUPS
 from .state import DEPARTMENTS, PERIODS, DashboardState as S, DisplayRow, ExplorerState, month_name
 
@@ -60,7 +61,7 @@ def closing():
                el.div(rx.foreach(S.closing_chart, close_point), class_name="close-plot"),
                rx.cond(lead.over,
                        el.div(el.span("Largest overspend"), el.strong(lead.label, " · CHF ", lead.variance),
-                              new_window(S.expense_links[lead.label]["variance"], "View detail ↗"),
+                              new_window(S.expense_links[lead.label]["variance"], "View detail"),
                               class_name="attention"),
                        el.p("No group is over budget at this close.", class_name="attention")),
                class_name="close-graph"),
@@ -124,7 +125,7 @@ def breakdown_row(row: rx.Var[DisplayRow]):
                     on_click=S.toggle_detail(row.label), type="button", class_name="group-button",
                     custom_attrs={"aria-expanded": active, "aria-label": "Monthly detail: " + row.label},
                 ),
-                new_window(links["actual"], row.label, " ↗", class_name="expense-label", title="Open expense in a new tab"),
+                new_window(links["actual"], row.label, class_name="expense-label", title="Open expense in a new tab"),
                 scope="row",
             ),
             cell(el.span(plot(row), el.span("Open expense", class_name="sr-only")), "measure-column"),
@@ -141,8 +142,7 @@ def breakdown_row(row: rx.Var[DisplayRow]):
 def breakdown():
     return el.section(
         el.div(
-            el.div(el.h2("Expense breakdown"), el.p("Open a row in a new tab or use the chevron for monthly activity.",
-                                                    class_name="finding")),
+            el.div(el.h2("Expense breakdown"), el.p("Use the chevron to see monthly activity.", class_name="finding")),
             field("Group by", S.group, S.change_group, *[choice(k) for k in GROUPS]), class_name="section-heading",
         ),
         el.div(
@@ -191,7 +191,10 @@ def index():
                                 "Cost reporting", class_name="identity"),
                          el.nav(el.a("Overview", href="#report"), rx.cond(S.view.has_data, el.a("Breakdown", href="#breakdown")),
                                 el.a("Method", href="#calculations"), custom_attrs={"aria-label": "Report sections"}),
-                         el.span("Synthetic data", class_name="sample-label"), class_name="topline-inner"), class_name="topline"),
+                         el.div(new_window("/history" + S.permalink, "Cost trend", class_name="history-link",
+                                           title="Open cost trend in a new tab"),
+                                el.span("Synthetic data", class_name="sample-label"), class_name="history-tools"),
+                         class_name="topline-inner"), class_name="topline"),
         el.main(
             el.div(el.div(el.h1("Administrative expenses"),
                           (el.p("Fiscal year ", S.view.fiscal_year, " · Closed-period report")
@@ -204,6 +207,7 @@ def index():
             rx.cond(S.view.has_data, rx.fragment(
                 headlines(),
                 el.div(switch("Spending trajectory", "Budget availability", S.show_budget, S.select_budget),
+                       el.small("Expense details open in a new tab."),
                        class_name="report-modes"),
                 rx.cond(S.show_budget, budget(), closing()), breakdown()),
                     el.section(el.h2("No expenses match these filters" if PERIODS else "Waiting for the first close"),
@@ -219,7 +223,22 @@ def index():
     )
 
 
-app = rx.App(stylesheets=["/ledger.css", "/explorer.css"])
+def history():
+    picker = rx.cond(
+        S.trend_mode == "compare",
+        el.div(field("From month", S.compare_from, S.change_trend_start,
+                     rx.foreach(S.earlier_months, lambda p: el.option(p["label"], value=p["value"]))),
+               field("To month", S.period, S.change_period,
+                     *[choice(p, month_name(p)) for p in reversed(PERIODS[1:])]),
+               class_name="trend-periods"),
+        field("Through period", S.period, S.change_period,
+              *[choice(p, month_name(p)) for p in reversed(PERIODS)]),
+    ) if PERIODS else None
+    return history_page(picker, filters())
+
+
+app = rx.App(stylesheets=["/ledger.css", "/explorer.css", "/history.css"])
 app.add_page(index, route="/", title="Administrative expenses | Cost reporting", on_load=S.restore,
              description="Explore year-to-date expenses, budget variance and open commitments using synthetic data.")
 app.add_page(explorer, route="/expense", title="Expense analysis | Cost reporting", on_load=ExplorerState.restore)
+app.add_page(history, route="/history", title="Cost trend | Cost reporting", on_load=S.open_history)

@@ -9,8 +9,8 @@
 }
 .allocation-totals { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: .45rem; }
 .reading { padding: clamp(.75rem,1.5vw,1.45rem); border-radius: 1rem; position: relative; }
-.reading span { display: flex; justify-content: space-between; font-size: .96rem; font-weight: 550; }
-.reading i { color: var(--muted); font-style: normal; }
+.reading span { display: block; font-size: .96rem; font-weight: 550; text-underline-offset: .19em; }
+.reading:focus-visible span { text-decoration: underline; }
 .reading strong { display: block; font-weight: 500; font-size: clamp(1.75rem,3vw,3rem);
   letter-spacing: -.045em; line-height: 1.25; margin: .35rem 0; }
 .reading small,.allocation small,.surface .section-heading > span,.explorer p,.month-point span {
@@ -19,7 +19,9 @@
 .reading.actual strong { color: var(--actual); }
 .reading.committed strong { color: var(--reserve); }
 .reading.available { background: var(--wash); }
-.report-modes { margin: .9rem 0; }
+.report-modes { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: .5rem 1rem; margin: .9rem 0; }
+.report-modes small { color: var(--muted); font-size: .82rem; }
 .view-switch { display: inline-flex; padding: .24rem; gap: .2rem; background: #e2e5ea; border-radius: .85rem; }
 .view-switch button { background: transparent; border: 0; border-radius: .65rem; color: var(--muted);
   padding: .55rem .95rem; font-size: .9rem; font-weight: 550; }
@@ -33,7 +35,6 @@
 .allocation-head b:last-child { text-align: end; }
 .allocation { border-radius: .8rem; border-top: 1px solid #edf0f4; }
 .allocation strong { font-weight: 550; overflow-wrap: anywhere; }
-.allocation strong span { color: var(--actual); }
 .expense-app :is(.allocation,.reconciliation,.unit-grid) a { color: inherit; text-decoration: none; }
 .expense-app :is(.allocation,.reconciliation,.unit-grid,.entry-list,.matrix) a:is(:hover,:focus-visible) {
   text-decoration: underline; text-underline-offset: .19em; color: var(--actual);
@@ -238,7 +239,7 @@
   .expense-app :is(.ranking,.month-point,.record-pages button:enabled,.active-filters button):hover { background: var(--wash); }
   .records-table thead button:hover,.copy-reference:hover { text-decoration: underline; }
   .allocation:hover,.reading:hover,.entry-list tbody tr:hover { background: #f0f5ff; }
-  .reading:hover i { transform: translate(2px,-2px); color: var(--actual); }
+  .reading:hover span { text-decoration: underline; }
   .expense-app :is(.expense-label,.entry-list a,.topline-inner > a):hover { color: var(--actual); }
 }
 @media (max-width:62rem) {
@@ -250,7 +251,7 @@
   .expense-app:has(.explorer) .topline-inner > a { font-size: .87rem; }
   .expense-app:has(.explorer) .topline nav { grid-column: 1/-1; grid-row: 2; width: 100%; }
   .expense-app:has(.explorer) .topline nav a { flex: 1; text-align: center; padding-block: .7rem; }
-  .explorer .page-heading .view-switch { width: 100%; }
+  .report-modes .view-switch,.explorer .page-heading .view-switch { width: 100%; }
   .detail-filters .quiet-button { grid-column: 1/-1; grid-row: 3; justify-self: end; padding-inline: .1rem; }
   .detail-filters .active-filters { grid-column: 1/-1; grid-row: 3; padding-right: 6rem; pointer-events: none; }
   .detail-filters .active-filters button { padding-inline: .45rem; pointer-events: auto; }
@@ -287,7 +288,7 @@
   .expense-label { max-width: 8rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .expense-app:not(:has(:focus-visible)) :is(.reading i,.view-switch button) { transition: transform 140ms var(--settle); }
+  .expense-app:not(:has(:focus-visible)) .view-switch button { transition: transform 140ms var(--settle); }
   .view-switch button:active { transform: scale(.98); }
   .rank-fill { transition: transform 230ms var(--settle); }
   .allocation-track > i { transition: transform 240ms var(--settle); }
