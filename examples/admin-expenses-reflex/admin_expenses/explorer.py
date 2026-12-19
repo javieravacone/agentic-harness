@@ -386,6 +386,8 @@ def explorer():
                          el.nav(el.a(rx.cond(plan, "Summary", "Charts"), href="#charts"),
                                 el.a("Compare", href="#comparison"),
                                 el.a(rx.cond(plan, "Allocations", "Records"), href="#records"),
+                                # Keep the bound nav mounted, but only expose links with destinations.
+                                visibility=rx.cond(detail, "visible", "hidden"),
                                 custom_attrs={"aria-label": "Expense sections"}),
                          el.span("Synthetic data", class_name="sample-label"),
                          class_name="topline-inner"), class_name="topline"),

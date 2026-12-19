@@ -39,8 +39,14 @@ try {
   assert.equal(await home.locator(".point-inspector").last().evaluate(e => getComputedStyle(e).opacity), "1");
   await home.locator(".attention").tap();
   assert.equal(await home.locator(".point-inspector").last().evaluate(e => getComputedStyle(e).opacity), "0");
-  const [detail] = await Promise.all([mobile.waitForEvent("page"), home.locator(".reading.actual").tap()]);
+  const actual = home.locator(".reading.actual");
+  const scope = new URL(await actual.evaluate(link => link.href)).searchParams;
+  const [detail] = await Promise.all([mobile.waitForEvent("page"), actual.tap()]);
   await detail.getByRole("link", { name: "Records", exact: true }).tap();
+  await detail.waitForURL(/#records$/);
+  const destination = new URL(detail.url());
+  assert.deepEqual(Object.fromEntries(destination.searchParams), Object.fromEntries(scope),
+    "Opening Records immediately must preserve the selected expense");
   await detail.waitForFunction(() => {
     const top = document.querySelector("#records").getBoundingClientRect().top;
     return top >= document.querySelector(".topline").getBoundingClientRect().bottom && top < innerHeight / 3;
