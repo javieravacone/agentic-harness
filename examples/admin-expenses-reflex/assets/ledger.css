@@ -130,7 +130,8 @@
 .topline { background: var(--canvas); color: var(--ink); }
 .topline-inner { min-height: 4.25rem; gap: 1rem; flex-wrap: wrap; }
 .topline { position: sticky; top: 0; z-index: 5; }
-.topline nav { display: flex; gap: .3rem; position: relative; isolation: isolate; }
+.topline nav { display: flex; gap: .3rem; position: relative; isolation: isolate;
+  overflow: clip; overflow-clip-margin: 6px; }
 .topline nav[data-ready]::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0;
   width: var(--tab-width); transform: translateX(var(--tab-x)); border-radius: .55rem; background: var(--ink); }
 .topline nav[data-ready] a[aria-current="location"] { color: white; background: transparent; }
@@ -144,9 +145,9 @@
   clip-path: polygon(0 38%,26% 38%,26% 0,54% 0,54% 24%,78% 24%,78% 11%,100% 11%,100% 100%,0 100%); }
 .ledger-glyph::after { display: none; }
 .sample-label { color: var(--muted); }
-.expense-app h1 { font-weight: 480; font-size: clamp(2.3rem,3.8vw,3.55rem); }
-.workspace { padding-block-start: 1.1rem; }
-.scope-controls { margin-block: 1.05rem 1.25rem; }
+.expense-app h1 { font-weight: 480; font-size: clamp(1.9rem,3.1vw,2.85rem); }
+.workspace { padding-block-start: .75rem; }
+.scope-controls { margin-block: .7rem 1rem; }
 .scope-controls summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem .8rem;
   list-style: none; font-size: .88rem; padding: .3rem 0; }
 .scope-controls summary::-webkit-details-marker { display:none; }
@@ -197,12 +198,8 @@
 .point-inspector { position: absolute; inset: auto .35rem .45rem; display: grid; gap: 0 .25rem;
   grid-template-columns: 1fr auto; padding: .4rem; border-radius: .5rem; background: #fff; color: var(--ink);
   box-shadow: 0 2px 12px #11244b2b; font-size: .75rem; opacity: 0; pointer-events: none; }
-.chart-inspect:focus { background: var(--wash); }
-.chart-inspect:focus .point-inspector { opacity: 1; }
-@media (hover: hover) {
-  .chart-inspect:hover { background: var(--wash); }
-  .chart-inspect:hover .point-inspector { opacity: 1; }
-}
+.chart-inspect[data-inspecting] { background: var(--wash); }
+.chart-inspect[data-inspecting] .point-inspector { opacity: 1; }
 .attention { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .8rem; background: #eff4ff; padding: .75rem 1rem;
   border-radius: .7rem; margin-top: .85rem; font-size: .87rem; }
 .attention span { color: var(--muted); }
@@ -220,9 +217,10 @@ html:has(.expense-app) { scroll-padding-block-start: calc(var(--report-header, 4
   }
   .amount-reading { animation: amount-settle 140ms var(--settle); }
   @keyframes amount-settle { from { opacity: .8; } }
-  .point-inspector { transform: translateY(2px); transition: opacity 90ms var(--settle),transform 110ms var(--settle); }
-  .chart-inspect:focus .point-inspector { transform: none; }
-  @media (hover:hover) { .chart-inspect:hover .point-inspector { transform: none; } }
+  .point-inspector { transform: translateY(2px); }
+  .chart-inspect[data-inspecting] .point-inspector { transform: none; }
+  html:not([data-report-keyboard]) .chart-inspect[data-inspecting] .point-inspector {
+    transition: opacity 90ms var(--settle),transform 110ms var(--settle); }
   .scope-controls[open] .filters,.detail-panel { animation: reveal-scope 180ms var(--settle); }
   @keyframes reveal-scope { from { opacity: .65; transform: translateY(-3px); } }
   .scope-controls summary strong,.group-button,.attention a { transition: transform 120ms var(--settle); }

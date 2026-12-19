@@ -11,6 +11,8 @@ try {
     requestAnimationFrame(() => requestAnimationFrame(resolve))));
   // Assert the actual destination, not just a new hash or a highlighted tab.
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("button", { name: "Spending trajectory" }).click();
+  await page.locator(".period-actual").first().waitFor();
   const method = nav.getByText("Method", { exact: true });
   await method.focus();
   await method.press("Enter");
@@ -34,7 +36,10 @@ try {
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(await active(), "Overview");
-  await page.locator("#breakdown tbody td").nth(1).click();
+  const [expense] = await Promise.all([
+    page.waitForEvent("popup"), page.locator("#breakdown tbody td").nth(1).click(),
+  ]);
+  await expense.close();
   await settle();
   assert.equal(await active(), "Breakdown", "Clicking a visible breakdown cell should select Breakdown");
   await nav.getByText("Breakdown").click();
